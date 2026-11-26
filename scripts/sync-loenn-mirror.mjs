@@ -368,8 +368,12 @@ const main = async () => {
       only_zh_cn: true,
       default_tab: "ultra",
       name: "Loenn Ultra",
-      description:
+      // 描述与 OSS 上的 loenn_ultra.description 保持一致：第二段是反馈渠道提醒，
+      // Loenn Ultra 是社区分支，问题请在 QQ 反馈群反馈，不要去 Celescord 找官方支持。
+      description: [
         "基于 better-loenn 的社区增强分支，优化中文界面与输入法输入、原生支持 macOS Apple Silicon，提供大图多线程加载、素材预览图与 14 款批量制图脚本；使用独立的 loenn2-settings.conf 配置，不会覆盖原版 Lönn 设置。",
+        "如果你使用该分支遇到了似乎本不应出现的 bug，请不要在 Celescord（Celeste 官方 Discord）反馈；请先确认官方 Lönn 是否也有同样的问题。若确认是 Loenn Ultra 产生的问题，请加入反馈群（QQ 1126680495）反馈。",
+      ].join("\n\n"),
       homepage: "https://github.com/djgrayon/LoennUltra",
       versions: [],
     };
