@@ -1183,13 +1183,18 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let path = root.to_string_lossy().into_owned();
         assert!(read_touch_buttons(&root).unwrap().is_empty());
-        save_touch_buttons(path.clone(), vec![touch_button()]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path.clone(), vec![touch_button()]))
+            .unwrap();
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "CHAT");
         let mut changed = touch_button();
         changed.icon = "BOLT".into();
-        save_touch_buttons(path.clone(), vec![changed]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path.clone(), vec![changed])).unwrap();
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "BOLT");
-        assert!(save_touch_buttons(path.clone(), vec![touch_button(), touch_button()]).is_err());
+        assert!(tauri::async_runtime::block_on(save_touch_buttons(
+            path.clone(),
+            vec![touch_button(), touch_button()]
+        ))
+        .is_err());
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "BOLT");
         fs::write(
             root.join(TOUCH_BUTTON_FILE),
@@ -1197,7 +1202,7 @@ mod tests {
         )
         .unwrap();
         assert!(read_touch_buttons(&root).unwrap_err().contains("过大"));
-        save_touch_buttons(path, vec![]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path, vec![])).unwrap();
         assert!(read_touch_buttons(&root).unwrap().is_empty());
         fs::remove_file(root.join(TOUCH_BUTTON_FILE)).unwrap();
         fs::remove_dir(root).unwrap();
