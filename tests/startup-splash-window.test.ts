@@ -6,16 +6,23 @@ import * as sass from "sass";
 const readRepoFile = (relativePath) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
-test("index.html enables deep window dragging and an inline spinning strawberry boot splash before React mounts", () => {
+test("index.html enables deep window dragging and a spinning strawberry boot splash without inline <style> tags that disable CSP unsafe-inline", () => {
   const html = readRepoFile("../index.html");
   expect(html).toMatch(/<html\b[^>]*data-tauri-drag-region="deep"/);
   expect(html).toMatch(/<html\b[^>]*class="[^"]*\bis-booting\b/);
   expect(html).toMatch(/<script\s+src="\.\/startup-boot\.js"><\/script>/);
+  expect(html).toMatch(/<link\s+rel="stylesheet"\s+href="\.\/startup-boot\.css"\s*\/?>/);
+  // Tauri's custom-protocol CSP processor hashes inline <style> tags in index.html
+  // into style-src ('sha256-...'), which disables 'unsafe-inline' and blocks
+  // runtime-injected styles such as tauri-plugin-window-controls' #tbo-style.
+  expect(html).not.toMatch(/<style\b/i);
   expect(html).toMatch(/class="boot-splash-strawberry"/);
   expect(html).toMatch(/__BOOT_SPLASH_LOGO__/);
-  expect(html).toMatch(/#131313/);
-  expect(html).toMatch(/#202020/);
-  expect(html).toMatch(/#141218/);
+
+  const bootStyles = readRepoFile("../public/startup-boot.css");
+  expect(bootStyles).toMatch(/#131313/);
+  expect(bootStyles).toMatch(/#202020/);
+  expect(bootStyles).toMatch(/#141218/);
 
   const bootScript = readRepoFile("../public/startup-boot.js");
   expect(bootScript).toMatch(/celemod-preferences/);
