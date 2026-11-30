@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import type { Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 
 function inlineBootSplashLogo(): Plugin {
   const logoPath = resolve(__dirname, "src/resources/Celemod.png");
@@ -34,5 +35,9 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     target: ["es2021", "chrome100", "safari13"],
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
   },
 });

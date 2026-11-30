@@ -63,6 +63,9 @@ jobs:
       - name: Typecheck frontend
         run: pnpm typecheck
 
+      - name: Test frontend
+        run: pnpm test
+
       - name: Validate locked Rust dependencies
         run: cargo tree --locked
 

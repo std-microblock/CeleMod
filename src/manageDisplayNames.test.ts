@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import {
   resolveManageDisplayNames,
   selectVisibleRootNames,
@@ -7,41 +6,29 @@ import {
 } from "./stores/manage";
 
 test("uses a custom remark as the primary name", () => {
-  assert.deepEqual(
-    resolveManageDisplayNames(
+  expect(resolveManageDisplayNames(
       "Internal.Mod",
       "Friendly Name",
       "Submission Name",
       true,
-    ),
-    { primaryName: "Friendly Name", secondaryName: "Internal.Mod" },
-  );
+    )).toEqual({ primaryName: "Friendly Name", secondaryName: "Internal.Mod" });
 });
 
 test("uses a different GameBanana submission name when automatic remarks are enabled", () => {
-  assert.deepEqual(
-    resolveManageDisplayNames("Internal.Mod", "", "Submission Name", true),
-    { primaryName: "Submission Name", secondaryName: "Internal.Mod" },
-  );
+  expect(resolveManageDisplayNames("Internal.Mod", "", "Submission Name", true)).toEqual({ primaryName: "Submission Name", secondaryName: "Internal.Mod" });
 });
 
 test("keeps the Mod name primary when automatic remarks are disabled", () => {
-  assert.deepEqual(
-    resolveManageDisplayNames(
+  expect(resolveManageDisplayNames(
       "Internal.Mod",
       undefined,
       "Submission Name",
       false,
-    ),
-    { primaryName: "Internal.Mod", secondaryName: null },
-  );
+    )).toEqual({ primaryName: "Internal.Mod", secondaryName: null });
 });
 
 test("does not repeat an identical GameBanana submission name", () => {
-  assert.deepEqual(
-    resolveManageDisplayNames("Internal.Mod", undefined, "Internal.Mod", true),
-    { primaryName: "Internal.Mod", secondaryName: null },
-  );
+  expect(resolveManageDisplayNames("Internal.Mod", undefined, "Internal.Mod", true)).toEqual({ primaryName: "Internal.Mod", secondaryName: null });
 });
 
 test("sorts the management list by the displayed primary name", () => {
@@ -65,8 +52,7 @@ test("sorts the management list by the displayed primary name", () => {
     Alpha: node("Alpha"),
   };
 
-  assert.deepEqual(
-    selectVisibleRootNames({
+  expect(selectVisibleRootNames({
       nodes,
       filters: {
         query: "",
@@ -85,9 +71,7 @@ test("sorts the management list by the displayed primary name", () => {
         Zulu: { primaryName: "Aardvark", secondaryName: "Zulu" },
         Alpha: { primaryName: "Yankee", secondaryName: "Alpha" },
       },
-    }),
-    ["Zulu", "Alpha"],
-  );
+    })).toEqual(["Zulu", "Alpha"]);
 });
 
 test("filters management mods by their internal name", () => {
@@ -107,8 +91,7 @@ test("filters management mods by their internal name", () => {
     meta: null,
   });
 
-  assert.deepEqual(
-    selectVisibleRootNames({
+  expect(selectVisibleRootNames({
       nodes: {
         "Everest.Core": node("Everest.Core"),
         CelesteNet: node("CelesteNet"),
@@ -126,7 +109,5 @@ test("filters management mods by their internal name", () => {
       includeOptional: false,
       hiddenTypes: [],
       updateNames: new Set(),
-    }),
-    ["Everest.Core"],
-  );
+    })).toEqual(["Everest.Core"]);
 });

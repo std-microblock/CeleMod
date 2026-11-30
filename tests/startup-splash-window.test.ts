@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
 import * as sass from "sass";
 
 const readRepoFile = (relativePath) =>
@@ -9,20 +8,20 @@ const readRepoFile = (relativePath) =>
 
 test("index.html enables deep window dragging and an inline spinning strawberry boot splash before React mounts", () => {
   const html = readRepoFile("../index.html");
-  assert.match(html, /<html\b[^>]*data-tauri-drag-region="deep"/);
-  assert.match(html, /<html\b[^>]*class="[^"]*\bis-booting\b/);
-  assert.match(html, /<script\s+src="\.\/startup-boot\.js"><\/script>/);
-  assert.match(html, /class="boot-splash-strawberry"/);
-  assert.match(html, /__BOOT_SPLASH_LOGO__/);
-  assert.match(html, /#131313/);
-  assert.match(html, /#202020/);
-  assert.match(html, /#141218/);
+  expect(html).toMatch(/<html\b[^>]*data-tauri-drag-region="deep"/);
+  expect(html).toMatch(/<html\b[^>]*class="[^"]*\bis-booting\b/);
+  expect(html).toMatch(/<script\s+src="\.\/startup-boot\.js"><\/script>/);
+  expect(html).toMatch(/class="boot-splash-strawberry"/);
+  expect(html).toMatch(/__BOOT_SPLASH_LOGO__/);
+  expect(html).toMatch(/#131313/);
+  expect(html).toMatch(/#202020/);
+  expect(html).toMatch(/#141218/);
 
   const bootScript = readRepoFile("../public/startup-boot.js");
-  assert.match(bootScript, /celemod-preferences/);
-  assert.match(bootScript, /data-theme/);
-  assert.match(bootScript, /show_main_window/);
-  assert.match(bootScript, /__CELEMOD_BOOT_SPIN_START__/);
+  expect(bootScript).toMatch(/celemod-preferences/);
+  expect(bootScript).toMatch(/data-theme/);
+  expect(bootScript).toMatch(/show_main_window/);
+  expect(bootScript).toMatch(/__CELEMOD_BOOT_SPIN_START__/);
 });
 
 test("desktop Tauri configs keep the main window hidden until the boot splash paints and never allocate a Windows console", () => {
@@ -32,24 +31,16 @@ test("desktop Tauri configs keep the main window hidden until the boot splash pa
     "../src-tauri/tauri.macos.conf.json",
   ]) {
     const config = JSON.parse(readRepoFile(configPath));
-    assert.equal(
-      config.app.windows[0].visible,
-      false,
-      `${configPath} should start hidden to avoid blank/transparent startup flashes`,
-    );
+    expect(config.app.windows[0].visible, `${configPath} should start hidden to avoid blank/transparent startup flashes`).toBe(false);
   }
 
   const androidConfig = JSON.parse(
     readRepoFile("../src-tauri/tauri.android.conf.json"),
   );
-  assert.notEqual(androidConfig.app.windows[0].visible, false);
+  expect(androidConfig.app.windows[0].visible).not.toBe(false);
 
   const backendRs = readRepoFile("../src-tauri/src/backend.rs");
-  assert.doesNotMatch(
-    backendRs,
-    /\bAllocConsole\b/,
-    "release startup must not allocate a black Windows console window",
-  );
+  expect(backendRs, "release startup must not allocate a black Windows console window").not.toMatch(/\bAllocConsole\b/);
 });
 
 test("StartupSplash styles expose all eight edge and corner resize handles", () => {
@@ -72,8 +63,8 @@ test("StartupSplash styles expose all eight edge and corner resize handles", () 
   for (const [selector, cursor] of expectedCursors) {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const match = css.match(new RegExp(`^${escaped}\\s*\\{([^}]+)\\}`, "m"));
-    assert.ok(match, `compiled CSS must include ${selector}`);
-    assert.match(match[1], new RegExp(`cursor:\\s*${cursor}`));
+    expect(match, `compiled CSS must include ${selector}`).toBeTruthy();
+    expect(match[1]).toMatch(new RegExp(`cursor:\\s*${cursor}`));
   }
 });
 
@@ -81,14 +72,8 @@ test("Tauri default capabilities permit both dragging and resize-dragging", () =
   const capabilities = JSON.parse(
     readRepoFile("../src-tauri/capabilities/default.json"),
   );
-  assert.ok(
-    capabilities.permissions.includes("core:window:allow-start-dragging"),
-    "default capabilities must include core:window:allow-start-dragging",
-  );
-  assert.ok(
-    capabilities.permissions.includes(
+  expect(capabilities.permissions.includes("core:window:allow-start-dragging"), "default capabilities must include core:window:allow-start-dragging").toBeTruthy();
+  expect(capabilities.permissions.includes(
       "core:window:allow-start-resize-dragging",
-    ),
-    "default capabilities must include core:window:allow-start-resize-dragging",
-  );
+    ), "default capabilities must include core:window:allow-start-resize-dragging").toBeTruthy();
 });

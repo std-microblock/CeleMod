@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { UpdateNotes, updateNotesUrl } from "./UpdateNotes";
 
@@ -35,7 +34,7 @@ test("renders Markdown headings, emphasis, lists, quotes and code", () => {
     "<blockquote>",
     '<pre><code class="language-text">&lt;example&gt;',
   ]) {
-    assert.ok(html.includes(expected), expected);
+    expect(html.includes(expected), expected).toBeTruthy();
   }
 });
 
@@ -43,40 +42,31 @@ test("renders GFM tables, task lists, strikethrough and autolinks", () => {
   const html = render(
     "| 功能 | 状态 |\n| --- | --- |\n| Markdown | 支持 |\n\n- [x] 完成\n\n~~旧版~~ https://example.com",
   );
-  assert.match(html, /<table>/);
-  assert.match(html, /<th>功能<\/th>/);
-  assert.match(html, /type="checkbox"/);
-  assert.match(html, /checked=""/);
-  assert.match(html, /<del>旧版<\/del>/);
-  assert.match(html, /href="https:\/\/example.com\/"/);
+  expect(html).toMatch(/<table>/);
+  expect(html).toMatch(/<th>功能<\/th>/);
+  expect(html).toMatch(/type="checkbox"/);
+  expect(html).toMatch(/checked=""/);
+  expect(html).toMatch(/<del>旧版<\/del>/);
+  expect(html).toMatch(/href="https:\/\/example.com\/"/);
 });
 
 test("preserves plain-text line breaks and handles empty notes", () => {
-  assert.match(
-    render("第一行\n第二行\r\n第三行"),
-    /第一行<br\/>\n第二行<br\/>\n第三行/,
-  );
-  assert.equal(render(""), '<div class="update-notes"></div>');
+  expect(render("第一行\n第二行\r\n第三行")).toMatch(/第一行<br\/>\n第二行<br\/>\n第三行/);
+  expect(render("")).toBe('<div class="update-notes"></div>');
 });
 
 test("does not render raw HTML or unsafe links and images", () => {
   const html = render(
     '<script>alert(1)</script>\n\n<img src="x" onerror="alert(1)">\n\n[危险](javascript:alert%281%29) [文件](file:///C:/Windows/test.exe) [相对路径](/settings) ![图片](data:image/png;base64,AAAA)',
   );
-  assert.doesNotMatch(
-    html,
-    /<script|<img|onerror|href=|javascript:|file:|data:/,
-  );
-  assert.match(html, /危险/);
-  assert.match(html, /图片/);
+  expect(html).not.toMatch(/<script|<img|onerror|href=|javascript:|file:|data:/);
+  expect(html).toMatch(/危险/);
+  expect(html).toMatch(/图片/);
 });
 
 test("only permits absolute HTTP(S) URLs to reach the system opener", () => {
-  assert.equal(
-    updateNotesUrl("https://example.com/notes?a=1#fix"),
-    "https://example.com/notes?a=1#fix",
-  );
-  assert.equal(updateNotesUrl("HTTP://example.com"), "http://example.com/");
+  expect(updateNotesUrl("https://example.com/notes?a=1#fix")).toBe("https://example.com/notes?a=1#fix");
+  expect(updateNotesUrl("HTTP://example.com")).toBe("http://example.com/");
   for (const url of [
     "",
     "#heading",
@@ -88,6 +78,6 @@ test("only permits absolute HTTP(S) URLs to reach the system opener", () => {
     "https://",
     " https://example.com",
   ]) {
-    assert.equal(updateNotesUrl(url), undefined, url);
+    expect(updateNotesUrl(url), url).toBe(undefined);
   }
 });

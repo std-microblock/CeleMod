@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import {
   collectModUpdates,
   type InstalledModFile,
@@ -36,14 +35,11 @@ test("detects updates from the version number", () => {
   const updates = collectModUpdates([installedMod()], {}, [
     latestMod({ version: "1.1.0" }),
   ]);
-  assert.deepEqual(
-    updates.map((update) => [update.name, update.current, update.version]),
-    [["SampleMod", "1.0.0", "1.1.0"]],
-  );
+  expect(updates.map((update) => [update.name, update.current, update.version])).toEqual([["SampleMod", "1.0.0", "1.1.0"]]);
 });
 
 test("ignores Mods that are not in the catalog", () => {
-  assert.deepEqual(collectModUpdates([installedMod()], {}, []), []);
+  expect(collectModUpdates([installedMod()], {}, [])).toEqual([]);
 });
 
 test("detects an update when only the archive changed", () => {
@@ -66,9 +62,9 @@ test("detects an update when only the archive changed", () => {
       }),
     ],
   );
-  assert.equal(updates.length, 1);
-  assert.equal(updates[0].version, "0.19.7");
-  assert.equal(updates[0].current, "0.19.7");
+  expect(updates.length).toBe(1);
+  expect(updates[0].version).toBe("0.19.7");
+  expect(updates[0].current).toBe("0.19.7");
 });
 
 test("keeps Mods whose archive matches the newest file", () => {
@@ -89,7 +85,7 @@ test("keeps Mods whose archive matches the newest file", () => {
       }),
     ],
   );
-  assert.deepEqual(updates, []);
+  expect(updates).toEqual([]);
 });
 
 test("cannot compare an unpacked Mod by hash", () => {
@@ -111,7 +107,7 @@ test("cannot compare an unpacked Mod by hash", () => {
       }),
     ],
   );
-  assert.deepEqual(updates, []);
+  expect(updates).toEqual([]);
 });
 
 test("keeps the version check when the catalog has no hash", () => {
@@ -120,5 +116,5 @@ test("keeps the version check when the catalog has no hash", () => {
     { "SampleMod.zip": "ffffffffffffffff" },
     [latestMod({ xxHash: [] })],
   );
-  assert.deepEqual(updates, []);
+  expect(updates).toEqual([]);
 });

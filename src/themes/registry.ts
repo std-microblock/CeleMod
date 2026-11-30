@@ -1,12 +1,7 @@
-import vanillaPreview from "../assets/theme-previews/vanilla.png";
-import materialYouPreview from "../assets/theme-previews/material-you.png";
-import fluentPreview from "../assets/theme-previews/fluent.png";
-
 export interface ThemeDefinition {
   id: string;
   name: string;
   description: string;
-  preview: string;
   variables: Record<string, string>;
   features: string[];
 }
@@ -16,7 +11,6 @@ export const THEME_REGISTRY = [
     id: "vanilla",
     name: "Vanilla",
     description: "CeleMod classic dark glass interface",
-    preview: vanillaPreview,
     variables: {
       bg: "#131313",
       bg1: "#222222",
@@ -37,7 +31,6 @@ export const THEME_REGISTRY = [
     id: "material-you",
     name: "Material You",
     description: "Expressive surfaces, dynamic color and playful ripple motion",
-    preview: materialYouPreview,
     variables: {
       bg: "#141218",
       bg1: "#211f26",
@@ -59,7 +52,6 @@ export const THEME_REGISTRY = [
     name: "Fluent Design",
     description:
       "Windows Fluent translucency, soft depth and reveal highlights",
-    preview: fluentPreview,
     variables: {
       bg: "#202020",
       bg1: "#292929",
@@ -82,5 +74,3 @@ export type ThemeId = (typeof THEME_REGISTRY)[number]["id"];
 export const DEFAULT_THEME_ID: ThemeId = "vanilla";
 export const getTheme = (id: string | null | undefined): ThemeDefinition =>
   THEME_REGISTRY.find((theme) => theme.id === id) ?? THEME_REGISTRY[0];
-export const themePreview = (id: string | null | undefined) =>
-  getTheme(id).preview;

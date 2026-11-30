@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SteamSyncProgress, steamBytes } from "./SteamSyncProgress";
@@ -35,17 +34,17 @@ test("compact entry contains only one bar, short file count and speed", () => {
       rate={{ bytesPerSecond: 7168 }}
     />,
   );
-  assert.match(html, /244 \/ 750 文件/);
-  assert.match(html, /7.0 KiB\/s/);
-  assert.equal((html.match(/<progress/g) || []).length, 1);
-  assert.doesNotMatch(html, /a-very-long|已校验大小|本次传输|复用|剩余/);
+  expect(html).toMatch(/244 \/ 750 文件/);
+  expect(html).toMatch(/7.0 KiB\/s/);
+  expect((html.match(/<progress/g) || []).length).toBe(1);
+  expect(html).not.toMatch(/a-very-long|已校验大小|本次传输|复用|剩余/);
 });
 test("expanded sync details use separate metrics and an ellipsized filename", () => {
   const html = renderToStaticMarkup(<SteamSyncProgress status={status} />);
-  assert.match(html, /steam-sync-metrics/);
-  assert.match(html, /已校验文件/);
-  assert.match(html, /5.0 MiB \/ 8.5 MiB/);
-  assert.match(html, /steam-sync-file.*title=/);
+  expect(html).toMatch(/steam-sync-metrics/);
+  expect(html).toMatch(/已校验文件/);
+  expect(html).toMatch(/5.0 MiB \/ 8.5 MiB/);
+  expect(html).toMatch(/steam-sync-file.*title=/);
 });
 test("sync speed uses network bytes, not cached saves or file counts", () => {
   const meter = new SteamDownloadMeter();
@@ -57,18 +56,15 @@ test("sync speed uses network bytes, not cached saves or file counts", () => {
     { ...status, done: 200, completedBytes: 2048, transferredBytes: 1536 },
     2000,
   );
-  assert.equal(rate.bytesPerSecond, 512);
-  assert.equal(rate.secondsRemaining, (status.totalBytes! - 2048) / 512);
-  assert.deepEqual(
-    meter.sample({ ...status, busy: false, stage: "error" }, 3000),
-    {},
-  );
+  expect(rate.bytesPerSecond).toBe(512);
+  expect(rate.secondsRemaining).toBe((status.totalBytes! - 2048) / 512);
+  expect(meter.sample({ ...status, busy: false, stage: "error" }, 3000)).toEqual({});
 });
 test("unknown sync totals stay indeterminate and units do not contain line breaks", () => {
   const html = renderToStaticMarkup(
     <SteamSyncProgress status={{ ...status, total: 0 }} compact />,
   );
-  assert.doesNotMatch(html, /value=/);
-  assert.equal(steamBytes(1048576), "1.0 MiB");
-  assert.equal(steamBytes(-1), "—");
+  expect(html).not.toMatch(/value=/);
+  expect(steamBytes(1048576)).toBe("1.0 MiB");
+  expect(steamBytes(-1)).toBe("—");
 });

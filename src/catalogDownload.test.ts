@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { waitForCatalogDownload } from "./catalogDownload";
 
 const never = () => Promise.resolve(false);
@@ -12,8 +11,8 @@ test("returns immediately when no catalog download is running", async () => {
     waits += 1;
     return Promise.resolve();
   });
-  assert.equal(settled, true);
-  assert.equal(waits, 0);
+  expect(settled).toBe(true);
+  expect(waits).toBe(0);
 });
 
 test("waits for a slow download to settle", async () => {
@@ -27,9 +26,9 @@ test("waits for a slow download to settle", async () => {
     waits += 1;
     return Promise.resolve();
   });
-  assert.equal(settled, true);
-  assert.equal(polls, 3);
-  assert.equal(waits, 2);
+  expect(settled).toBe(true);
+  expect(polls).toBe(3);
+  expect(waits).toBe(2);
 });
 
 test("gives up after the polling budget instead of hanging", async () => {
@@ -43,6 +42,6 @@ test("gives up after the polling budget instead of hanging", async () => {
     4,
     25,
   );
-  assert.equal(settled, false);
-  assert.equal(waits, 4);
+  expect(settled).toBe(false);
+  expect(waits).toBe(4);
 });

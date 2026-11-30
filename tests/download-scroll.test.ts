@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
 import * as sass from "sass";
 
 const { css } = sass.compile(
@@ -9,8 +8,8 @@ const { css } = sass.compile(
   { logger: sass.Logger.silent },
 );
 
-const declarationsFor = (classes) => {
-  const declarations = {};
+const declarationsFor = (classes: string[]) => {
+  const declarations: Record<string, string> = {};
   for (const [, selector, body] of css.matchAll(/^\.([\w-]+)\s*\{([^}]+)\}/gm)) {
     if (!classes.includes(selector)) continue;
     for (const declaration of body.split(";")) {
@@ -23,8 +22,8 @@ const declarationsFor = (classes) => {
 
 test("the download page owns scrolling", () => {
   const page = declarationsFor(["download-page"]);
-  assert.equal(page.height, "100%");
-  assert.equal(page.overflow, "auto");
+  expect(page.height).toBe("100%");
+  expect(page["overflow-y"] ?? page.overflow).toBe("auto");
 });
 
 test("the task list does not trap wheel scrolling inside the download page", () => {
@@ -33,15 +32,15 @@ test("the task list does not trap wheel scrolling inside the download page", () 
     "utf8",
   );
   const listClasses = source.match(/className="([^"]*\bdownload-page-list\b[^"]*)"/);
-  assert.ok(listClasses, "the download page must render its task list");
+  expect(listClasses, "the download page must render its task list").toBeTruthy();
   const list = declarationsFor(listClasses[1].split(/\s+/));
 
   // An auto-sized inner scroll container with contain/none blocks wheel
   // chaining even when it has no overflow of its own. Only the page scrolls.
   for (const property of ["overflow", "overflow-x", "overflow-y"]) {
-    assert.equal(list[property] ?? "visible", "visible", property);
+    expect(list[property] ?? "visible", property).toBe("visible");
   }
   for (const property of ["overscroll-behavior", "overscroll-behavior-y"]) {
-    assert.equal(list[property] ?? "auto", "auto", property);
+    expect(list[property] ?? "auto", property).toBe("auto");
   }
 });

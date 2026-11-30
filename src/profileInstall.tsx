@@ -305,7 +305,9 @@ export const executeProfileImport = async (
   if (plan.unresolvedMods.length > 0) {
     throw new Error(`找不到 Mod：${plan.unresolvedMods.join(", ")}`);
   }
-  await downloadPlannedMods(plan, onProgress);
+  if (plan.downloads.length > 0) {
+    await downloadPlannedMods(plan, onProgress);
+  }
   return commitProfiles(gamePath, plan.profiles);
 };
 

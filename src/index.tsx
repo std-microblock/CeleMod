@@ -7,7 +7,6 @@ import { initializeWindowChrome } from "./tauri/window";
 import { initializeCeleModDeepLinks } from "./deepLink";
 import { initializeFrontendLogging } from "./logging";
 import { initializeOverlayScrollbars } from "./overlayScrollbar";
-import { ThemePreview } from "./themePreview";
 
 initializeFrontendLogging();
 initializeWindowChrome();
@@ -17,10 +16,4 @@ void initializeCeleModDeepLinks().catch((error) =>
 );
 
 const root = document.getElementById("root")!;
-createRoot(root).render(
-  import.meta.env.DEV && window.location.pathname === "/__theme-preview" ? (
-    <ThemePreview />
-  ) : (
-    <App />
-  ),
-);
+createRoot(root).render(<App />);

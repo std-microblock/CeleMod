@@ -1,5 +1,4 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import {
   SPLASH_ROLL_DURATION_MS,
   SPLASH_SPIN_SPEED_DEG_PER_SEC,
@@ -21,16 +20,16 @@ describe("startupSplashMath", () => {
       targetScale: 0.8,
     });
 
-    assert.equal(frame.x, 0);
-    assert.equal(frame.y, start.bobY);
-    assert.equal(frame.scale, 1);
-    assert.equal(frame.angleY, start.angleY);
-    assert.equal(frame.tiltX, start.tiltX);
-    assert.equal(frame.rollZ, 0);
-    assert.equal(frame.depth, 1);
-    assert.equal(frame.backdropOpacity, 1);
-    assert.equal(frame.chromeOpacity, 1);
-    assert.equal(frame.shadowOpacity, start.shadowOpacity);
+    expect(frame.x).toBe(0);
+    expect(frame.y).toBe(start.bobY);
+    expect(frame.scale).toBe(1);
+    expect(frame.angleY).toBe(start.angleY);
+    expect(frame.tiltX).toBe(start.tiltX);
+    expect(frame.rollZ).toBe(0);
+    expect(frame.depth).toBe(1);
+    expect(frame.backdropOpacity).toBe(1);
+    expect(frame.chromeOpacity).toBe(1);
+    expect(frame.shadowOpacity).toBe(start.shadowOpacity);
   });
 
   it("lands cleanly on target rect, upright and front-facing at progress = 1", () => {
@@ -45,16 +44,16 @@ describe("startupSplashMath", () => {
       targetScale: 0.8,
     });
 
-    assert.ok(Math.abs(frame.x - -280) < 1e-6);
-    assert.ok(Math.abs(frame.y - -195) < 1e-6);
-    assert.ok(Math.abs(frame.scale - 0.8) < 1e-6);
-    assert.equal(frame.angleY % 360, 0);
-    assert.equal(frame.tiltX, 0);
-    assert.equal(frame.rollZ, -360);
-    assert.equal(frame.depth, 0);
-    assert.equal(frame.backdropOpacity, 0);
-    assert.equal(frame.chromeOpacity, 0);
-    assert.equal(frame.shadowOpacity, 0);
+    expect(Math.abs(frame.x - -280) < 1e-6).toBeTruthy();
+    expect(Math.abs(frame.y - -195) < 1e-6).toBeTruthy();
+    expect(Math.abs(frame.scale - 0.8) < 1e-6).toBeTruthy();
+    expect(frame.angleY % 360).toBe(0);
+    expect(frame.tiltX).toBe(0);
+    expect(frame.rollZ).toBe(-360);
+    expect(frame.depth).toBe(0);
+    expect(frame.backdropOpacity).toBe(0);
+    expect(frame.chromeOpacity).toBe(0);
+    expect(frame.shadowOpacity).toBe(0);
   });
 
   it("keeps Y-rotation monotonic with C1 angular velocity continuity across all start phases", () => {
@@ -84,10 +83,7 @@ describe("startupSplashMath", () => {
         durationSec,
       });
       const initialAngularVel = (fEps.angleY - f0.angleY) / (eps * durationSec);
-      assert.ok(
-        Math.abs(initialAngularVel - SPLASH_SPIN_SPEED_DEG_PER_SEC) < 1.5,
-        `expected initial angular velocity ~${SPLASH_SPIN_SPEED_DEG_PER_SEC}, got ${initialAngularVel}`,
-      );
+      expect(Math.abs(initialAngularVel - SPLASH_SPIN_SPEED_DEG_PER_SEC) < 1.5, `expected initial angular velocity ~${SPLASH_SPIN_SPEED_DEG_PER_SEC}, got ${initialAngularVel}`).toBeTruthy();
 
       let prevAngle = f0.angleY;
       for (let i = 1; i <= 50; i++) {
@@ -100,13 +96,10 @@ describe("startupSplashMath", () => {
           targetScale: 0.8,
           durationSec,
         });
-        assert.ok(
-          frame.angleY >= prevAngle - 1e-9,
-          `angleY reversed at step ${i} for start ${deg}`,
-        );
+        expect(frame.angleY >= prevAngle - 1e-9, `angleY reversed at step ${i} for start ${deg}`).toBeTruthy();
         prevAngle = frame.angleY;
       }
-      assert.equal(prevAngle, targetAngleY);
+      expect(prevAngle).toBe(targetAngleY);
     }
   });
 
@@ -129,8 +122,8 @@ describe("startupSplashMath", () => {
         dy,
         targetScale: 0.8,
       });
-      assert.ok(frame.x >= minX - 1e-6 && frame.x <= maxX + 1e-6);
-      assert.ok(frame.y >= minY - 1e-6 && frame.y <= maxY + 1e-6);
+      expect(frame.x >= minX - 1e-6 && frame.x <= maxX + 1e-6).toBeTruthy();
+      expect(frame.y >= minY - 1e-6 && frame.y <= maxY + 1e-6).toBeTruthy();
     }
   });
 
@@ -145,6 +138,6 @@ describe("startupSplashMath", () => {
       dy: -100,
       targetScale: 0.8,
     });
-    assert.equal(frame.rollZ, 360);
+    expect(frame.rollZ).toBe(360);
   });
 });

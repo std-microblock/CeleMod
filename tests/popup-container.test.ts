@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
 import * as sass from "sass";
 
 const compile = (relative) =>
@@ -18,8 +17,8 @@ const compile = (relative) =>
 test("popup containers must not keep a transform", () => {
   const css = compile("../src/index.scss");
   const container = css.match(/^\.popup-container\s*\{([^}]+)\}/m)?.[1];
-  assert.ok(container, "compiled CSS must include the popup container");
-  assert.doesNotMatch(container, /transform/);
+  expect(container, "compiled CSS must include the popup container").toBeTruthy();
+  expect(container).not.toMatch(/transform/);
 });
 
 // The crash assistant is a non-cancelable overlay, so its footer must stay
@@ -29,10 +28,10 @@ test("the crash assistant popup scrolls instead of clipping its footer", () => {
   const popup = css.match(
     /^\.popup-content\.crash-assistant-popup\s*\{([^}]+)\}/m,
   )?.[1];
-  assert.ok(popup, "compiled CSS must include the crash assistant popup");
-  assert.match(popup, /overflow-y:\s*auto/);
+  expect(popup, "compiled CSS must include the crash assistant popup").toBeTruthy();
+  expect(popup).toMatch(/overflow-y:\s*auto/);
 
   const grid = css.match(/^\.crash-main-grid\s*\{([^}]+)\}/m)?.[1];
-  assert.ok(grid, "compiled CSS must include the crash assistant columns");
-  assert.doesNotMatch(grid, /min-height:\s*0\b/);
+  expect(grid, "compiled CSS must include the crash assistant columns").toBeTruthy();
+  expect(grid).not.toMatch(/min-height:\s*0\b/);
 });

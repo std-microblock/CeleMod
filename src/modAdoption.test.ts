@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { selectAdoptableModNames } from "./modAdoption";
 
 const settings = {
@@ -16,64 +15,48 @@ const settings = {
 };
 
 test("adopts a Mod that was copied into the Mods folder", () => {
-  assert.deepEqual(selectAdoptableModNames(settings), ["Copied"]);
+  expect(selectAdoptableModNames(settings)).toEqual(["Copied"]);
 });
 
 test("adopts a known Mod that was enabled outside CeleMod", () => {
   // The game's "Toggle Mods" menu only edits blacklist.txt, so a Mod CeleMod
   // already knows can still be enabled while no profile enables it.  Applying
   // the profiles must not turn it off again.
-  assert.deepEqual(
-    selectAdoptableModNames({
+  expect(selectAdoptableModNames({
       ...settings,
       knownNames: ["Enabled", "Copied"],
-    }),
-    ["Copied"],
-  );
+    })).toEqual(["Copied"]);
 });
 
 test("adopts a known Mod enabled outside CeleMod whatever the download default is", () => {
-  assert.deepEqual(
-    selectAdoptableModNames({
+  expect(selectAdoptableModNames({
       ...settings,
       knownNames: ["Enabled", "Copied"],
       enableNewMods: false,
-    }),
-    ["Copied"],
-  );
+    })).toEqual(["Copied"]);
 });
 
 test("keeps a known Mod another profile enables out of the adoption", () => {
-  assert.deepEqual(
-    selectAdoptableModNames({
+  expect(selectAdoptableModNames({
       ...settings,
       knownNames: ["Enabled", "Copied"],
       allProfileEnabledNames: ["Enabled", "Copied"],
-    }),
-    [],
-  );
+    })).toEqual([]);
 });
 
 test("leaves new Mods disabled when the default says so", () => {
-  assert.deepEqual(
-    selectAdoptableModNames({ ...settings, enableNewMods: false }),
-    [],
-  );
+  expect(selectAdoptableModNames({ ...settings, enableNewMods: false })).toEqual([]);
 });
 
 test("does not adopt Mods that CeleMod disabled on purpose", () => {
-  assert.deepEqual(
-    selectAdoptableModNames({
+  expect(selectAdoptableModNames({
       ...settings,
       blacklistEnabledNames: ["Enabled"],
-    }),
-    [],
-  );
+    })).toEqual([]);
 });
 
 test("ignores always-on Mods and duplicate files", () => {
-  assert.deepEqual(
-    selectAdoptableModNames({
+  expect(selectAdoptableModNames({
       ...settings,
       installed: [
         { name: "Copied", file: "Copied.zip" },
@@ -82,7 +65,5 @@ test("ignores always-on Mods and duplicate files", () => {
       ],
       blacklistEnabledNames: ["Enabled", "Copied", "Always"],
       alwaysOnNames: ["Always"],
-    }),
-    ["Copied"],
-  );
+    })).toEqual(["Copied"]);
 });

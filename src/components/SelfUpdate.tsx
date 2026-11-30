@@ -148,5 +148,7 @@ export const checkUpdate = async (forceRefresh = false) => {
   }
 };
 
-// @ts-ignore expose api to window
-window._checkUpdate = checkUpdate;
+if (typeof window !== "undefined") {
+  // @ts-ignore expose api to window
+  window._checkUpdate = checkUpdate;
+}

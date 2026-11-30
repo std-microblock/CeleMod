@@ -212,23 +212,3 @@ html[data-theme="fluent"] .multiplayer-settings-footer {
   background: var(--fluent-acrylic-base);
   box-shadow: var(--fluent-shadow-card);
 }
-
-/* Theme Preview Harness accents (layout lives in themePreview.scss) */
-html[data-theme="fluent"] .theme-preview-content {
-  .theme-preview-switcher {
-    border-color: var(--fluent-stroke-subtle);
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.16);
-
-    button.selected {
-      border-color: var(--fluent-stroke-control);
-      background: var(--fluent-fill-control-selected);
-    }
-  }
-
-  .card-grid .mod-card {
-    border-color: var(--fluent-stroke-subtle);
-    border-radius: 6px;
-    background: var(--fluent-fill-subtle);
-  }
-}

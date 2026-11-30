@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
 import * as sass from "sass";
 
 const css = sass
@@ -9,11 +8,11 @@ const css = sass
   })
   .css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-const declarationsFor = (selector) => {
+const declarationsFor = (selector: string) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp(`^${escaped}\\s*\\{([^}]+)\\}`, "m"));
-  assert.ok(match, `compiled CSS must include ${selector}`);
-  const declarations = {};
+  expect(match, `compiled CSS must include ${selector}`).toBeTruthy();
+  const declarations: Record<string, string> = {};
   for (const line of match[1].split(";")) {
     const colon = line.indexOf(":");
     if (colon === -1) continue;
@@ -26,7 +25,7 @@ const declarationsFor = (selector) => {
 
 const pxValue = (value) => {
   const match = /^(-?\d+(?:\.\d+)?)px$/.exec(value ?? "");
-  assert.ok(match, `expected a px value, got ${JSON.stringify(value)}`);
+  expect(match, `expected a px value, got ${JSON.stringify(value)}`).toBeTruthy();
   return Number(match[1]);
 };
 
@@ -36,53 +35,35 @@ const pxValue = (value) => {
 // and padding keeps `.navBtn.selected` shadows unclipped without shifting layout.
 test("vanilla sidebar-scroll reserves bleed room around selected button shadows", () => {
   const scroll = declarationsFor(".sidebar-scroll");
-  assert.equal(scroll["overflow-y"], "auto");
-  assert.notEqual(scroll["overflow-x"], "visible");
-  assert.equal(scroll["box-sizing"], "border-box");
+  expect(scroll["overflow-y"]).toBe("auto");
+  expect(scroll["overflow-x"]).not.toBe("visible");
+  expect(scroll["box-sizing"]).toBe("border-box");
 
-  assert.ok(
-    pxValue(scroll["--sidebar-bleed-x"]) >= 12,
-    "horizontal bleed must fit the 10px blur shadow",
-  );
-  assert.ok(
-    pxValue(scroll["--sidebar-bleed-top"]) >= 12,
-    "top bleed must fit the upper shadow of the first nav button",
-  );
-  assert.ok(
-    pxValue(scroll["--sidebar-bleed-bottom"]) >= 6,
-    "bottom bleed must fit the lower shadow of the last scrollable button",
-  );
-  assert.match(scroll.margin, /calc\(-1 \* var\(--sidebar-bleed-top\)\)/);
-  assert.match(scroll.margin, /calc\(-1 \* var\(--sidebar-bleed-x\)\)/);
-  assert.match(scroll.padding, /var\(--sidebar-bleed-top\)/);
-  assert.match(scroll.padding, /var\(--sidebar-bleed-x\)/);
+  expect(pxValue(scroll["--sidebar-bleed-x"]) >= 12, "horizontal bleed must fit the 10px blur shadow").toBeTruthy();
+  expect(pxValue(scroll["--sidebar-bleed-top"]) >= 12, "top bleed must fit the upper shadow of the first nav button").toBeTruthy();
+  expect(pxValue(scroll["--sidebar-bleed-bottom"]) >= 6, "bottom bleed must fit the lower shadow of the last scrollable button").toBeTruthy();
+  expect(scroll.margin).toMatch(/calc\(-1 \* var\(--sidebar-bleed-top\)\)/);
+  expect(scroll.margin).toMatch(/calc\(-1 \* var\(--sidebar-bleed-x\)\)/);
+  expect(scroll.padding).toMatch(/var\(--sidebar-bleed-top\)/);
+  expect(scroll.padding).toMatch(/var\(--sidebar-bleed-x\)/);
 
   const fadeTop = declarationsFor(".sidebar-scroll.fade-top");
-  assert.match(fadeTop["mask-image"], /transparent var\(--sidebar-bleed-top\)/);
+  expect(fadeTop["mask-image"]).toMatch(/transparent var\(--sidebar-bleed-top\)/);
 
   const fadeBottom = declarationsFor(".sidebar-scroll.fade-bottom");
-  assert.match(
-    fadeBottom["mask-image"],
-    /transparent calc\(100% - var\(--sidebar-bleed-bottom\)\)/,
-  );
+  expect(fadeBottom["mask-image"]).toMatch(/transparent calc\(100% - var\(--sidebar-bleed-bottom\)\)/);
 });
 
 test("fluent and material-you themes configure sidebar-scroll bleed to match their rails", () => {
   const fluent = declarationsFor("html[data-theme=fluent] .sidebar-scroll");
-  assert.ok(
-    pxValue(fluent["--sidebar-bleed-x"]) >= 8,
-    "fluent needs horizontal bleed for the active indicator bar glow",
-  );
-  assert.match(
-    fluent.width,
-    /calc\(100% \+ var\(--sidebar-bleed-x\) \* 2\)/,
-  );
+  expect(pxValue(fluent["--sidebar-bleed-x"]) >= 8, "fluent needs horizontal bleed for the active indicator bar glow").toBeTruthy();
+  expect(fluent.width).toMatch(/calc\(100% \+ var\(--sidebar-bleed-x\) \* 2\)/);
 
   const material = declarationsFor(
     "html[data-theme=material-you] .sidebar-scroll",
   );
-  assert.equal(pxValue(material["--sidebar-bleed-x"]), 0);
-  assert.equal(material.width, "100%");
+  expect(pxValue(material["--sidebar-bleed-x"])).toBe(0);
+  expect(material.width).toBe("100%");
 });
 
 test("chrome above and below sidebar-scroll stays above its bleed margins", () => {
@@ -92,10 +73,7 @@ test("chrome above and below sidebar-scroll stays above its bleed margins", () =
     ".sidebar-footer",
   ]) {
     const decl = declarationsFor(selector);
-    assert.equal(decl.position, "relative", `${selector} must be positioned`);
-    assert.ok(
-      Number(decl["z-index"]) >= 1,
-      `${selector} must layer above .sidebar-scroll`,
-    );
+    expect(decl.position, `${selector} must be positioned`).toBe("relative");
+    expect(Number(decl["z-index"]) >= 1, `${selector} must layer above .sidebar-scroll`).toBeTruthy();
   }
 });

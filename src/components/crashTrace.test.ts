@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { displayException, formatStacktrace } from "./crashTrace";
 
 const ARITHMETIC_EXCEPTION =
@@ -24,23 +23,17 @@ const crashExcerpt = [
 ].join("\n");
 
 test("displayException prefers the logged exception line", () => {
-  assert.equal(
-    displayException({ excerpt: crashExcerpt, exception: "unused" }),
-    ARITHMETIC_EXCEPTION,
-  );
+  expect(displayException({ excerpt: crashExcerpt, exception: "unused" })).toBe(ARITHMETIC_EXCEPTION);
 });
 
 test("trailing crit-error-handler breadcrumbs never replace the stacktrace", () => {
   const source = { excerpt: crashExcerpt, exception: ARITHMETIC_EXCEPTION };
   const trace = formatStacktrace(source, displayException(source));
 
-  assert.ok(
-    !trace.startsWith("Created critical error handler"),
-    `the trace must start at the crash frames, got:\n${trace}`,
-  );
-  assert.match(trace, /at System\.Math\.Sign\(Single value\)/);
-  assert.match(trace, /at Monocle\.Engine\.RunWithLogging\(\)/);
-  assert.ok(trace.includes("EaseCamera"));
+  expect(!trace.startsWith("Created critical error handler"), `the trace must start at the crash frames, got:\n${trace}`).toBeTruthy();
+  expect(trace).toMatch(/at System\.Math\.Sign\(Single value\)/);
+  expect(trace).toMatch(/at Monocle\.Engine\.RunWithLogging\(\)/);
+  expect(trace.includes("EaseCamera")).toBeTruthy();
 });
 
 test("an excerpt without a crash marker still shows the frames", () => {
@@ -50,12 +43,9 @@ test("an excerpt without a crash marker still shows the frames", () => {
   ].join("\n");
   const source = { excerpt, exception: "unused" };
 
-  assert.equal(
-    displayException(source),
-    "System.OverflowException: Arithmetic operation resulted in an overflow.",
-  );
+  expect(displayException(source)).toBe("System.OverflowException: Arithmetic operation resulted in an overflow.");
   // formatStacktrace trims the joined result, so only the first frame keeps
   // the two-space indentation it re-adds.
   const trace = formatStacktrace(source, displayException(source));
-  assert.equal(trace, "at Celeste.Mod.SomeMod.SomeHook(Int32 value)");
+  expect(trace).toBe("at Celeste.Mod.SomeMod.SomeHook(Int32 value)");
 });

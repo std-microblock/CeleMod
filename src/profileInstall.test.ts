@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { executeProfileImport, type ProfileImportPlan } from "./profileInstall";
 
 const emptyProgress = () => undefined;
@@ -16,19 +15,13 @@ const plan = (
 });
 
 test("does not commit a profile when resolution failed", async () => {
-  await assert.rejects(
-    executeProfileImport(
+  await expect(executeProfileImport(
       "unused",
       plan({ unresolvedMods: ["Missing.Mod"] }),
       emptyProgress,
-    ),
-    /Missing\.Mod/,
-  );
+    )).rejects.toThrow(/Missing\.Mod/);
 });
 
 test("empty confirmed profile reaches commit without downloading", async () => {
-  await assert.rejects(
-    executeProfileImport("unused", plan(), emptyProgress),
-    /game path not set/,
-  );
+  await expect(executeProfileImport("unused", plan(), emptyProgress)).rejects.toThrow(/game path not set/);
 });

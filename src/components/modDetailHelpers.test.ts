@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import type { Content } from "../api/wegfan";
 import type { ManageNode } from "../stores/manage";
 import {
@@ -58,7 +57,7 @@ test("matchCloudSubmission matches by submissionId even for WEGFan-exclusive ite
     gameBananaId: null,
     submissionName: "Exclusive Map",
   });
-  assert.equal(matched?.id, "wegfan-only-99");
+  expect(matched?.id).toBe("wegfan-only-99");
 });
 
 test("matchCloudSubmission falls back to gameBananaId then exact name", () => {
@@ -67,17 +66,11 @@ test("matchCloudSubmission falls back to gameBananaId then exact name", () => {
     name: "Frost Helper",
     gameBananaId: 53687,
   });
-  assert.equal(
-    matchCloudSubmission([item], {
+  expect(matchCloudSubmission([item], {
       submissionId: "old-id",
       gameBananaId: 53687,
-    })?.id,
-    "sub-42",
-  );
-  assert.equal(
-    matchCloudSubmission([item], { submissionName: "  frost helper " })?.id,
-    "sub-42",
-  );
+    })?.id).toBe("sub-42");
+  expect(matchCloudSubmission([item], { submissionName: "  frost helper " })?.id).toBe("sub-42");
 });
 
 test("normalizeCredits preserves grouped roles and deduplicates entries", () => {
@@ -96,21 +89,15 @@ test("normalizeCredits preserves grouped roles and deduplicates entries", () => 
     },
   ]);
 
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].groupName, "Key Authors");
-  assert.deepEqual(
-    groups[0].authors.map((a) => `${a.name}:${a.role}`),
-    ["Alice:Mapper", "Bob:Music"],
-  );
+  expect(groups.length).toBe(1);
+  expect(groups[0].groupName).toBe("Key Authors");
+  expect(groups[0].authors.map((a) => `${a.name}:${a.role}`)).toEqual(["Alice:Mapper", "Bob:Music"]);
 });
 
 test("normalizeCredits falls back to flat author names", () => {
   const groups = normalizeCredits([], ["Alice", "bob", "alice"], "Credits");
-  assert.equal(groups.length, 1);
-  assert.deepEqual(
-    groups[0].authors.map((a) => a.name),
-    ["Alice", "bob"],
-  );
+  expect(groups.length).toBe(1);
+  expect(groups[0].authors.map((a) => a.name)).toEqual(["Alice", "bob"]);
 });
 
 test("resolveExternalLinks orders preferred source first", () => {
@@ -118,29 +105,23 @@ test("resolveExternalLinks orders preferred source first", () => {
     submissionId: "abc",
     gameBananaUrl: "https://gamebanana.com/mods/1",
   };
-  assert.deepEqual(
-    resolveExternalLinks(links, "wegfan").map((l) => l.source),
-    ["wegfan", "gamebanana"],
-  );
-  assert.deepEqual(
-    resolveExternalLinks(links, "gamebanana").map((l) => l.source),
-    ["gamebanana", "wegfan"],
-  );
+  expect(resolveExternalLinks(links, "wegfan").map((l) => l.source)).toEqual(["wegfan", "gamebanana"]);
+  expect(resolveExternalLinks(links, "gamebanana").map((l) => l.source)).toEqual(["gamebanana", "wegfan"]);
 });
 
 test("format helpers handle edge cases cleanly", () => {
-  assert.equal(formatCompactNumber(999), "999");
-  assert.equal(formatCompactNumber(1500), "1.5k");
-  assert.equal(formatCompactNumber(2000), "2k");
-  assert.equal(formatCompactNumber(1_250_000), "1.3m");
-  assert.equal(formatDetailSize(0), "--");
-  assert.equal(formatDetailSize(1536), "1.50 KB");
-  assert.equal(formatDetailDate(0), null);
-  assert.equal(formatDetailDate("invalid"), null);
-  assert.equal(formatDetailDate("2025-03-09T12:30:00Z"), "2025-03-09");
-  assert.equal(formatEverestVersionLabel(""), null);
-  assert.equal(formatEverestVersionLabel("5577"), "v5577");
-  assert.equal(formatEverestVersionLabel("v1.5577.0"), "v1.5577.0");
+  expect(formatCompactNumber(999)).toBe("999");
+  expect(formatCompactNumber(1500)).toBe("1.5k");
+  expect(formatCompactNumber(2000)).toBe("2k");
+  expect(formatCompactNumber(1_250_000)).toBe("1.3m");
+  expect(formatDetailSize(0)).toBe("--");
+  expect(formatDetailSize(1536)).toBe("1.50 KB");
+  expect(formatDetailDate(0)).toBe(null);
+  expect(formatDetailDate("invalid")).toBe(null);
+  expect(formatDetailDate("2025-03-09T12:30:00Z")).toBe("2025-03-09");
+  expect(formatEverestVersionLabel("")).toBe(null);
+  expect(formatEverestVersionLabel("5577")).toBe("v5577");
+  expect(formatEverestVersionLabel("v1.5577.0")).toBe("v1.5577.0");
 });
 
 const makeNode = (
@@ -169,7 +150,7 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
     {},
     "5577",
   );
-  assert.deepEqual(everestSatisfied, {
+  expect(everestSatisfied).toEqual({
     kind: "everest",
     state: "healthy",
     currentVersion: "v5577",
@@ -186,17 +167,17 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
     {},
     "1.5577.0-ultra",
   );
-  assert.equal(everestCoreSatisfied.kind, "everest");
-  assert.equal(everestCoreSatisfied.state, "healthy");
-  assert.equal(everestCoreSatisfied.currentVersion, "v1.5577.0-ultra");
-  assert.equal(everestCoreSatisfied.canDownload, false);
+  expect(everestCoreSatisfied.kind).toBe("everest");
+  expect(everestCoreSatisfied.state).toBe("healthy");
+  expect(everestCoreSatisfied.currentVersion).toBe("v1.5577.0-ultra");
+  expect(everestCoreSatisfied.canDownload).toBe(false);
 
   const everestOutdated = resolveManageDependencyRow(
     { name: "Everest", version: "1.6696.0", optional: false },
     {},
     "5577",
   );
-  assert.deepEqual(everestOutdated, {
+  expect(everestOutdated).toEqual({
     kind: "everest",
     state: "version",
     currentVersion: "v5577",
@@ -213,28 +194,26 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
     {},
     "",
   );
-  assert.equal(everestMissing.kind, "everest");
-  assert.equal(everestMissing.state, "missing");
-  assert.equal(everestMissing.canDownload, false);
-  assert.equal(everestMissing.canOpenEverestPage, true);
+  expect(everestMissing.kind).toBe("everest");
+  expect(everestMissing.state).toBe("missing");
+  expect(everestMissing.canDownload).toBe(false);
+  expect(everestMissing.canOpenEverestPage).toBe(true);
 
   const everestOptionalMissing = resolveManageDependencyRow(
     { name: "EverestCore", version: "1.5000.0", optional: true },
     {},
     "",
   );
-  assert.equal(everestOptionalMissing.state, "optional-missing");
-  assert.equal(everestOptionalMissing.canDownload, false);
+  expect(everestOptionalMissing.state).toBe("optional-missing");
+  expect(everestOptionalMissing.canDownload).toBe(false);
 });
 
 test("resolveManageDependencyRow treats Celeste as a built-in dependency", () => {
-  assert.deepEqual(
-    resolveManageDependencyRow(
+  expect(resolveManageDependencyRow(
       { name: "Celeste", version: "1.4.0.0", optional: false },
       {},
       "5577",
-    ),
-    {
+    )).toEqual({
       kind: "builtin",
       state: "healthy",
       currentVersion: null,
@@ -244,8 +223,7 @@ test("resolveManageDependencyRow treats Celeste as a built-in dependency", () =>
       canOpenEverestPage: false,
       canDownload: false,
       canEnable: false,
-    },
-  );
+    });
 });
 
 test("resolveManageDependencyRow checks mod installation, enablement, version, and alternatives", () => {
@@ -259,13 +237,11 @@ test("resolveManageDependencyRow checks mod installation, enablement, version, a
     MiaoNet: makeNode("MiaoNet", { version: "1.0.0", enabled: true }),
   };
 
-  assert.deepEqual(
-    resolveManageDependencyRow(
+  expect(resolveManageDependencyRow(
       { name: "FrostHelper", version: "1.50.0", optional: false },
       nodes,
       "5577",
-    ),
-    {
+    )).toEqual({
       kind: "mod",
       state: "healthy",
       currentVersion: "v1.60.0",
@@ -275,34 +251,33 @@ test("resolveManageDependencyRow checks mod installation, enablement, version, a
       canOpenEverestPage: false,
       canDownload: false,
       canEnable: false,
-    },
-  );
+    });
 
   const outdated = resolveManageDependencyRow(
     { name: "OldHelper", version: "1.2.0", optional: false },
     nodes,
     "5577",
   );
-  assert.equal(outdated.state, "version");
-  assert.equal(outdated.isOutdated, true);
-  assert.equal(outdated.currentVersion, "v1.0.0");
-  assert.equal(outdated.navigateModName, "OldHelper");
+  expect(outdated.state).toBe("version");
+  expect(outdated.isOutdated).toBe(true);
+  expect(outdated.currentVersion).toBe("v1.0.0");
+  expect(outdated.navigateModName).toBe("OldHelper");
 
   const disabledOutdated = resolveManageDependencyRow(
     { name: "DisabledHelper", version: "1.0.0", optional: false },
     nodes,
     "5577",
   );
-  assert.equal(disabledOutdated.state, "disabled");
-  assert.equal(disabledOutdated.isOutdated, true);
-  assert.equal(disabledOutdated.canEnable, true);
+  expect(disabledOutdated.state).toBe("disabled");
+  expect(disabledOutdated.isOutdated).toBe(true);
+  expect(disabledOutdated.canEnable).toBe(true);
 
   const covered = resolveManageDependencyRow(
     { name: "CelesteNet.Client", version: "2.0.0", optional: false },
     nodes,
     "5577",
   );
-  assert.deepEqual(covered, {
+  expect(covered).toEqual({
     kind: "mod",
     state: "healthy",
     currentVersion: null,
@@ -319,14 +294,14 @@ test("resolveManageDependencyRow checks mod installation, enablement, version, a
     nodes,
     "5577",
   );
-  assert.equal(missingReq.state, "missing");
-  assert.equal(missingReq.canDownload, true);
+  expect(missingReq.state).toBe("missing");
+  expect(missingReq.canDownload).toBe(true);
 
   const missingOpt = resolveManageDependencyRow(
     { name: "OptionalHelper", version: "1.0.0", optional: true },
     nodes,
     "5577",
   );
-  assert.equal(missingOpt.state, "optional-missing");
-  assert.equal(missingOpt.canDownload, true);
+  expect(missingOpt.state).toBe("optional-missing");
+  expect(missingOpt.canDownload).toBe(true);
 });

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import {
   collectOrphanDependencyNames,
   collectDuplicateFixTargets,
@@ -29,14 +28,11 @@ const node = (name: string, options: Partial<ManageNode> = {}): ManageNode => ({
 });
 
 test("deduplicates dependency declarations by Mod name", () => {
-  assert.deepEqual(
-    normalizeManageDependencies([
+  expect(normalizeManageDependencies([
       { name: "CollabLobbyUI", version: "1.0.0", optional: true },
       { name: "CollabLobbyUI", version: "1.0.9", optional: false },
       { name: "CollabLobbyUI", version: "1.0.5", optional: true },
-    ]),
-    [{ name: "CollabLobbyUI", version: "1.0.9", optional: false }],
-  );
+    ])).toEqual([{ name: "CollabLobbyUI", version: "1.0.9", optional: false }]);
 });
 
 test("disables an unclassified orphan dependency", () => {
@@ -51,17 +47,14 @@ test("disables an unclassified orphan dependency", () => {
     }),
   };
 
-  assert.deepEqual(
-    collectSwitchNames({
+  expect(collectSwitchNames({
       names: ["Root"],
       enabled: false,
       nodes,
       includeDependencies: true,
       includeOptional: false,
       autoDisableTypes: [],
-    }),
-    ["Root", "UnclassifiedDependency"],
-  );
+    })).toEqual(["Root", "UnclassifiedDependency"]);
 });
 
 test("keeps a categorized dependency excluded by the orphan type setting", () => {
@@ -87,17 +80,14 @@ test("keeps a categorized dependency excluded by the orphan type setting", () =>
     }),
   };
 
-  assert.deepEqual(
-    collectSwitchNames({
+  expect(collectSwitchNames({
       names: ["Root"],
       enabled: false,
       nodes,
       includeDependencies: true,
       includeOptional: false,
       autoDisableTypes: [],
-    }),
-    ["Root"],
-  );
+    })).toEqual(["Root"]);
 });
 test("does not treat optional dependencies as orphan deletion candidates", () => {
   const nodes = {
@@ -111,7 +101,7 @@ test("does not treat optional dependencies as orphan deletion candidates", () =>
     RequiredMod: node("RequiredMod", { dependedBy: ["Root"] }),
   };
 
-  assert.deepEqual(collectOrphanDependencyNames({ name: "Root", nodes }), [
+  expect(collectOrphanDependencyNames({ name: "Root", nodes })).toEqual([
     "RequiredMod",
   ]);
 });
@@ -130,7 +120,7 @@ test("collects transitive required orphan dependencies", () => {
     NestedMod: node("NestedMod", { dependedBy: ["RequiredMod"] }),
   };
 
-  assert.deepEqual(collectOrphanDependencyNames({ name: "Root", nodes }), [
+  expect(collectOrphanDependencyNames({ name: "Root", nodes })).toEqual([
     "RequiredMod",
     "NestedMod",
   ]);
@@ -161,8 +151,7 @@ test("shows only Mods with duplicate installed files", () => {
     Single: node("Single"),
   };
 
-  assert.deepEqual(
-    selectVisibleRootNames({
+  expect(selectVisibleRootNames({
       nodes,
       filters: {
         query: "",
@@ -177,9 +166,7 @@ test("shows only Mods with duplicate installed files", () => {
       includeOptional: false,
       hiddenTypes: [],
       updateNames: new Set(),
-    }),
-    ["Duplicate"],
-  );
+    })).toEqual(["Duplicate"]);
 });
 
 test("disables every enabled duplicate file but the kept one", () => {
@@ -206,7 +193,7 @@ test("disables every enabled duplicate file but the kept one", () => {
     }),
   };
 
-  assert.deepEqual(collectDuplicateFixTargets(nodes), [
+  expect(collectDuplicateFixTargets(nodes)).toEqual([
     {
       name: "Duplicate",
       keepFile: "Duplicate.zip",
@@ -240,7 +227,7 @@ test("enables one file again when every duplicate file is disabled", () => {
     }),
   };
 
-  assert.deepEqual(collectDuplicateFixTargets(nodes), [
+  expect(collectDuplicateFixTargets(nodes)).toEqual([
     {
       name: "Duplicate",
       keepFile: "Duplicate.zip",
@@ -295,7 +282,7 @@ test("leaves resolved and disabled duplicate Mods untouched", () => {
     }),
   };
 
-  assert.deepEqual(collectDuplicateFixTargets(nodes), []);
+  expect(collectDuplicateFixTargets(nodes)).toEqual([]);
 });
 
 const modFile = (file: string) => ({
@@ -314,15 +301,12 @@ test("profile toggle clears the only remaining file's stale exclusion", () => {
       duplicateFiles: [modFile("Remaining.zip")],
     }),
   };
-  assert.deepEqual(
-    profileDisabledFilesAfterSwitch(
+  expect(profileDisabledFilesAfterSwitch(
       nodes,
       ["Remaining"],
       ["REMAINING.ZIP", "Other.zip"],
       true,
-    ),
-    ["Other.zip"],
-  );
+    )).toEqual(["Other.zip"]);
 });
 
 test("profile toggle retains duplicate selection and unrelated exclusions", () => {
@@ -332,15 +316,12 @@ test("profile toggle retains duplicate selection and unrelated exclusions", () =
     }),
   };
   for (const enabled of [false, true]) {
-    assert.deepEqual(
-      profileDisabledFilesAfterSwitch(
+    expect(profileDisabledFilesAfterSwitch(
         nodes,
         ["Duplicate"],
         ["New.zip", "Other.zip"],
         enabled,
-      ),
-      ["New.zip", "Other.zip"],
-    );
+      )).toEqual(["New.zip", "Other.zip"]);
   }
 });
 
@@ -350,15 +331,12 @@ test("disabling a remaining file does not discard its exclusion", () => {
       duplicateFiles: [modFile("Remaining.zip")],
     }),
   };
-  assert.deepEqual(
-    profileDisabledFilesAfterSwitch(
+  expect(profileDisabledFilesAfterSwitch(
       nodes,
       ["Remaining"],
       ["Remaining.zip"],
       false,
-    ),
-    ["Remaining.zip"],
-  );
+    )).toEqual(["Remaining.zip"]);
 });
 
 test("flags an enabled Mod whose Everest dependency is newer than installed Everest", () => {
@@ -369,9 +347,9 @@ test("flags an enabled Mod whose Everest dependency is newer than installed Ever
   };
 
   const health = getDependencyHealth("NewMap", nodes, false, "5577");
-  assert.equal(health.status, "version");
-  assert.equal(health.messages.length, 1);
-  assert.match(health.messages[0], /Everest 5577 < 1\.6696\.0/);
+  expect(health.status).toBe("version");
+  expect(health.messages.length).toBe(1);
+  expect(health.messages[0]).toMatch(/Everest 5577 < 1\.6696\.0/);
 });
 
 test("treats an enabled Mod as healthy when installed Everest satisfies EverestCore", () => {
@@ -383,7 +361,7 @@ test("treats an enabled Mod as healthy when installed Everest satisfies EverestC
     }),
   };
 
-  assert.deepEqual(getDependencyHealth("CoreMod", nodes, false, "6696"), {
+  expect(getDependencyHealth("CoreMod", nodes, false, "6696")).toEqual({
     status: "healthy",
     messages: [],
   });
@@ -396,11 +374,11 @@ test("keeps Everest dependency healthy when currentEverestVersion is omitted or 
     }),
   };
 
-  assert.deepEqual(getDependencyHealth("NewMap", nodes, false), {
+  expect(getDependencyHealth("NewMap", nodes, false)).toEqual({
     status: "healthy",
     messages: [],
   });
-  assert.deepEqual(getDependencyHealth("NewMap", nodes, false, ""), {
+  expect(getDependencyHealth("NewMap", nodes, false, "")).toEqual({
     status: "healthy",
     messages: [],
   });
@@ -418,8 +396,7 @@ test("health=issues filter catches Mods blocked by an outdated Everest version",
     }),
   };
 
-  assert.deepEqual(
-    selectVisibleRootNames({
+  expect(selectVisibleRootNames({
       nodes,
       filters: {
         query: "",
@@ -435,9 +412,7 @@ test("health=issues filter catches Mods blocked by an outdated Everest version",
       hiddenTypes: [],
       updateNames: new Set(),
       currentEverestVersion: "5577",
-    }),
-    ["NeedsNewEverest"],
-  );
+    })).toEqual(["NeedsNewEverest"]);
 });
 
 /**
@@ -485,14 +460,11 @@ const countingNodes = (nodes: Record<string, ManageNode>) => {
 test("inspects each dependency once when many paths reach it", () => {
   const { counted, state } = countingNodes(pathHeavyMods(40, 3));
 
-  assert.deepEqual(getDependencyHealth("Lib.0", counted, false), {
+  expect(getDependencyHealth("Lib.0", counted, false)).toEqual({
     status: "healthy",
     messages: [],
   });
-  assert.ok(
-    state.reads < 500,
-    `expected a linear walk, read Mods ${state.reads} times`,
-  );
+  expect(state.reads < 500, `expected a linear walk, read Mods ${state.reads} times`).toBeTruthy();
 });
 
 test("does not walk dependencies when the health filter is off", () => {
@@ -514,9 +486,6 @@ test("does not walk dependencies when the health filter is off", () => {
     hiddenTypes: [],
     updateNames: new Set(),
   });
-  assert.equal(visible.length, 60);
-  assert.ok(
-    state.reads < 2000,
-    `expected one read per Mod, read Mods ${state.reads} times`,
-  );
+  expect(visible.length).toBe(60);
+  expect(state.reads < 2000, `expected one read per Mod, read Mods ${state.reads} times`).toBeTruthy();
 });

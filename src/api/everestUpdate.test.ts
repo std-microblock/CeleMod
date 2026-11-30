@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import type { ManageNode } from "../stores/manage";
 import type { CrashModFix, UpdateInfo } from "./updateInfo";
 import {
@@ -39,22 +38,22 @@ const makeUpdateInfo = (overrides: Partial<UpdateInfo> = {}): UpdateInfo => ({
 });
 
 test("extractEverestBuild parses plain, semver, azure, prefixed, and empty versions", () => {
-  assert.equal(extractEverestBuild("6696"), 6696);
-  assert.equal(extractEverestBuild(6696), 6696);
-  assert.equal(extractEverestBuild("1.6696.0"), 6696);
-  assert.equal(extractEverestBuild("1.5577.0-azure-12345"), 5577);
-  assert.equal(extractEverestBuild("v1.6696.0"), 6696);
-  assert.equal(extractEverestBuild("V1.5800.1-dev"), 5800);
-  assert.equal(extractEverestBuild("5577-ultra"), 5577);
-  assert.equal(extractEverestBuild(""), 0);
-  assert.equal(extractEverestBuild("   "), 0);
-  assert.equal(extractEverestBuild(null), 0);
-  assert.equal(extractEverestBuild(undefined), 0);
-  assert.equal(extractEverestBuild("0"), 0);
-  assert.equal(extractEverestBuild("1.0.0"), 0);
-  assert.equal(extractEverestBuild(0), 0);
-  assert.equal(extractEverestBuild(-10), 0);
-  assert.equal(extractEverestBuild("dev"), 0);
+  expect(extractEverestBuild("6696")).toBe(6696);
+  expect(extractEverestBuild(6696)).toBe(6696);
+  expect(extractEverestBuild("1.6696.0")).toBe(6696);
+  expect(extractEverestBuild("1.5577.0-azure-12345")).toBe(5577);
+  expect(extractEverestBuild("v1.6696.0")).toBe(6696);
+  expect(extractEverestBuild("V1.5800.1-dev")).toBe(5800);
+  expect(extractEverestBuild("5577-ultra")).toBe(5577);
+  expect(extractEverestBuild("")).toBe(0);
+  expect(extractEverestBuild("   ")).toBe(0);
+  expect(extractEverestBuild(null)).toBe(0);
+  expect(extractEverestBuild(undefined)).toBe(0);
+  expect(extractEverestBuild("0")).toBe(0);
+  expect(extractEverestBuild("1.0.0")).toBe(0);
+  expect(extractEverestBuild(0)).toBe(0);
+  expect(extractEverestBuild(-10)).toBe(0);
+  expect(extractEverestBuild("dev")).toBe(0);
 });
 
 test("findRequiredEverestVersion picks highest non-optional build from enabled mods", () => {
@@ -84,7 +83,7 @@ test("findRequiredEverestVersion picks highest non-optional build from enabled m
     }),
   };
 
-  assert.deepEqual(findRequiredEverestVersion(nodes), {
+  expect(findRequiredEverestVersion(nodes)).toEqual({
     build: 6696,
     version: "1.6696.0",
     requiredBy: ["NewerModA", "NewerModB"],
@@ -101,7 +100,7 @@ test("findRequiredEverestVersion returns null when no enabled mod requires Evere
     }),
   };
 
-  assert.equal(findRequiredEverestVersion(nodes), null);
+  expect(findRequiredEverestVersion(nodes)).toBe(null);
 });
 
 test("resolveEverestUpdateTarget handles Official Everest with wegfan and direct mirrors", () => {
@@ -119,9 +118,9 @@ test("resolveEverestUpdateTarget handles Official Everest with wegfan and direct
     mirror: "wegfan",
     officialStable,
   });
-  assert.equal(wegfanResult.installedBuild, 5577);
-  assert.equal(wegfanResult.hasUpdate, true);
-  assert.deepEqual(wegfanResult.target, {
+  expect(wegfanResult.installedBuild).toBe(5577);
+  expect(wegfanResult.hasUpdate).toBe(true);
+  expect(wegfanResult.target).toEqual({
     version: "6696",
     build: 6696,
     url: "https://celeste.weg.fan/api/v2/download/everest/6696",
@@ -136,12 +135,9 @@ test("resolveEverestUpdateTarget handles Official Everest with wegfan and direct
     mirror: "0x0ade",
     officialStable,
   });
-  assert.equal(directResult.installedBuild, 5577);
-  assert.equal(directResult.hasUpdate, true);
-  assert.equal(
-    directResult.target?.url,
-    "https://example.com/everest-6696.zip",
-  );
+  expect(directResult.installedBuild).toBe(5577);
+  expect(directResult.hasUpdate).toBe(true);
+  expect(directResult.target?.url).toBe("https://example.com/everest-6696.zip");
 });
 
 test("resolveEverestUpdateTarget reports up-to-date and dev-build-0 without false updates", () => {
@@ -159,8 +155,8 @@ test("resolveEverestUpdateTarget reports up-to-date and dev-build-0 without fals
     mirror: "wegfan",
     officialStable,
   });
-  assert.equal(upToDate.installedBuild, 6696);
-  assert.equal(upToDate.hasUpdate, false);
+  expect(upToDate.installedBuild).toBe(6696);
+  expect(upToDate.hasUpdate).toBe(false);
 
   const newerInstalled = resolveEverestUpdateTarget({
     currentEverestVersion: "6700",
@@ -169,8 +165,8 @@ test("resolveEverestUpdateTarget reports up-to-date and dev-build-0 without fals
     mirror: "wegfan",
     officialStable,
   });
-  assert.equal(newerInstalled.installedBuild, 6700);
-  assert.equal(newerInstalled.hasUpdate, false);
+  expect(newerInstalled.installedBuild).toBe(6700);
+  expect(newerInstalled.hasUpdate).toBe(false);
 
   const devBuildZero = resolveEverestUpdateTarget({
     currentEverestVersion: "0",
@@ -179,8 +175,8 @@ test("resolveEverestUpdateTarget reports up-to-date and dev-build-0 without fals
     mirror: "wegfan",
     officialStable,
   });
-  assert.equal(devBuildZero.installedBuild, 0);
-  assert.equal(devBuildZero.hasUpdate, false);
+  expect(devBuildZero.installedBuild).toBe(0);
+  expect(devBuildZero.hasUpdate).toBe(false);
 });
 
 test("resolveEverestUpdateTarget handles EverestUltra stable selection and RushHelper post-install fix", () => {
@@ -235,9 +231,9 @@ test("resolveEverestUpdateTarget handles EverestUltra stable selection and RushH
     mirror: "wegfan",
     officialStable: null,
   });
-  assert.equal(outdated.installedBuild, 5500);
-  assert.equal(outdated.hasUpdate, true);
-  assert.deepEqual(outdated.target, {
+  expect(outdated.installedBuild).toBe(5500);
+  expect(outdated.hasUpdate).toBe(true);
+  expect(outdated.target).toEqual({
     version: "1.6696.0-ultra",
     build: 6696,
     url: "https://example.com/ultra-6696.zip",
@@ -252,8 +248,8 @@ test("resolveEverestUpdateTarget handles EverestUltra stable selection and RushH
     mirror: "wegfan",
     officialStable: null,
   });
-  assert.equal(current.installedBuild, 6696);
-  assert.equal(current.hasUpdate, false);
+  expect(current.installedBuild).toBe(6696);
+  expect(current.hasUpdate).toBe(false);
 });
 
 test("fetchLatestOfficialEverestStable picks highest stable build, caches, and resets on error", async () => {
@@ -289,20 +285,20 @@ test("fetchLatestOfficialEverestStable picks highest stable build, caches, and r
     }) as typeof globalThis.fetch;
 
     const first = await fetchLatestOfficialEverestStable(true);
-    assert.equal(first?.version, 6696);
-    assert.equal(callCount, 1);
+    expect(first?.version).toBe(6696);
+    expect(callCount).toBe(1);
 
     const cached = await fetchLatestOfficialEverestStable(false);
-    assert.equal(cached?.version, 6696);
-    assert.equal(callCount, 1);
+    expect(cached?.version).toBe(6696);
+    expect(callCount).toBe(1);
 
     globalThis.fetch = (async () => {
       callCount += 1;
       return new Response("upstream error", { status: 502 });
     }) as typeof globalThis.fetch;
 
-    await assert.rejects(() => fetchLatestOfficialEverestStable(true), /502/);
-    assert.equal(callCount, 2);
+    await expect(() => fetchLatestOfficialEverestStable(true)).rejects.toThrow(/502/);
+    expect(callCount).toBe(2);
 
     // Cache should have been reset after error so a subsequent non-forced call retries.
     globalThis.fetch = (async () => {
@@ -321,8 +317,8 @@ test("fetchLatestOfficialEverestStable picks highest stable build, caches, and r
     }) as typeof globalThis.fetch;
 
     const recovered = await fetchLatestOfficialEverestStable(false);
-    assert.equal(recovered?.version, 6701);
-    assert.equal(callCount, 3);
+    expect(recovered?.version).toBe(6701);
+    expect(callCount).toBe(3);
   } finally {
     globalThis.fetch = originalFetch;
   }

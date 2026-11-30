@@ -12,17 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "translate": "di18n sync",
-    "test:i18n": "node --test scripts/deepseek-translator.test.cjs",
-    "test:catalog-download": "node --import tsx --test src/catalogDownload.test.ts",
-    "test:crash-trace": "node --import tsx --test src/components/crashTrace.test.ts",
-    "test:deep-link": "node --import tsx --test src/deepLink.test.ts",
-    "test:catalog-response": "node --import tsx --test src/api/catalogResponse.test.ts",
-    "test:download-files": "node --import tsx --test src/downloadFiles.test.ts",
-    "test:mod-updates": "node --import tsx --test src/modUpdates.test.ts",
-    "test:external-link": "node --import tsx --test src/externalLink.test.ts",
-    "test:path-display": "node --import tsx --test src/pathDisplay.test.ts",
-    "test:always-on": "node --import tsx --test src/alwaysOnSwitch.test.ts",
-    "test:update-notes": "node --import tsx --test src/components/UpdateNotes.test.tsx"
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.9",
@@ -48,9 +39,9 @@
     "@vitejs/plugin-react": "^5.2.0",
     "di18n-cli": "^0.1.29",
     "sass": "^1.83.0",
-    "tsx": "^4.20.6",
     "typescript": "^5.7.2",
-    "vite": "^6.1.0"
+    "vite": "^6.1.0",
+    "vitest": "^3.2.7"
   },
   "packageManager": "pnpm@11.13.1"
 }

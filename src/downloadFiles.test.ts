@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import { expect, test } from "vitest";
 import { pickDownloadFiles } from "./downloadFiles";
 import type { File as SubmissionFile } from "./api/wegfan";
 
@@ -39,13 +38,10 @@ test("keeps the newest file of every Mod and marks the matching one primary", ()
     ],
   });
 
-  assert.deepEqual(
-    entries.map((entry) => entry.id),
-    ["3", "1"],
-  );
-  assert.equal(entries[0].isPrimary, true);
-  assert.equal(entries[1].isPrimary, false);
-  assert.equal(entries[0].name, "CelesteNet");
+  expect(entries.map((entry) => entry.id)).toEqual(["3", "1"]);
+  expect(entries[0].isPrimary).toBe(true);
+  expect(entries[1].isPrimary).toBe(false);
+  expect(entries[0].name).toBe("CelesteNet");
 });
 
 test("still offers the files when the mirror reports no Mods for them", () => {
@@ -61,16 +57,10 @@ test("still offers the files when the mirror reports no Mods for them", () => {
 
   // Nothing links the files to a Mod, so no file may be dropped and the first
   // one (the newest the mirror lists) is the primary download.
-  assert.deepEqual(
-    entries.map((entry) => entry.id),
-    ["1059878", "1000000", "999999"],
-  );
-  assert.equal(entries[0].isPrimary, true);
-  assert.deepEqual(
-    entries.map((entry) => entry.name),
-    ["Darkmoon Ruins", "v0.9", "v0.8"],
-  );
-  assert.deepEqual(entries[0].mods, []);
+  expect(entries.map((entry) => entry.id)).toEqual(["1059878", "1000000", "999999"]);
+  expect(entries[0].isPrimary).toBe(true);
+  expect(entries.map((entry) => entry.name)).toEqual(["Darkmoon Ruins", "v0.9", "v0.8"]);
+  expect(entries[0].mods).toEqual([]);
 });
 
 test("hands the mirror URL to the downloader for WEGFan-only submissions", () => {
@@ -86,23 +76,14 @@ test("hands the mirror URL to the downloader for WEGFan-only submissions", () =>
     ],
   });
 
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0].id, "-1");
-  assert.equal(
-    entries[0].url,
-    "https://celeste.weg.fan/api/v2/download/files/188553683618142080",
-  );
-  assert.equal(entries[0].name, "CelesteV1410SimplifiedChineseTranslation");
-  assert.equal(entries[0].isPrimary, true);
+  expect(entries.length).toBe(1);
+  expect(entries[0].id).toBe("-1");
+  expect(entries[0].url).toBe("https://celeste.weg.fan/api/v2/download/files/188553683618142080");
+  expect(entries[0].name).toBe("CelesteV1410SimplifiedChineseTranslation");
+  expect(entries[0].isPrimary).toBe(true);
 });
 
 test("offers nothing when the submission has no file at all", () => {
-  assert.deepEqual(
-    pickDownloadFiles({ name: "Empty", gameBananaId: 1234, files: [] }),
-    [],
-  );
-  assert.deepEqual(
-    pickDownloadFiles({ name: "Empty", gameBananaId: null, files: [] }),
-    [],
-  );
+  expect(pickDownloadFiles({ name: "Empty", gameBananaId: 1234, files: [] })).toEqual([]);
+  expect(pickDownloadFiles({ name: "Empty", gameBananaId: null, files: [] })).toEqual([]);
 });
