@@ -192,6 +192,8 @@ textarea,
 }
 
 .window-titlebar {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: 0 0 var(--window-titlebar-height, 45px);
   align-items: center;
@@ -203,6 +205,8 @@ textarea,
    light area reserved by `trafficLightPosition` in tauri.macos.conf.json.
    The component marks it with data-tauri-drag-region for window dragging. */
 .macos-titlebar {
+  position: relative;
+  z-index: 1;
   flex: 0 0 32px;
   min-height: 32px;
 }
@@ -315,10 +319,23 @@ textarea,
 }
 
 .sidebar-scroll {
-  width: 56px;
+  /* `overflow-y: auto` forces `overflow-x` to compute to `auto`, which clips
+     button shadows at the padding box. Expand into the surrounding gutter with
+     matching padding so shadows and focus rings stay unclipped without shifting
+     button geometry. */
+  --sidebar-bleed-top: 14px;
+  --sidebar-bleed-x: 15px;
+  --sidebar-bleed-bottom: 8px;
+  --sidebar-fade-size: 18px;
+  width: calc(50px + var(--sidebar-bleed-x) * 2);
   min-height: 0;
   flex: 1 1 auto;
-  overflow-x: visible;
+  margin: calc(-1 * var(--sidebar-bleed-top)) calc(-1 * var(--sidebar-bleed-x))
+    calc(-1 * var(--sidebar-bleed-bottom)) calc(-1 * var(--sidebar-bleed-x));
+  padding: var(--sidebar-bleed-top) var(--sidebar-bleed-x)
+    var(--sidebar-bleed-bottom);
+  box-sizing: border-box;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -330,11 +347,18 @@ textarea,
   }
 
   &.fade-top {
-    mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent var(--sidebar-bleed-top),
+      #000 calc(var(--sidebar-bleed-top) + var(--sidebar-fade-size)),
+      #000 100%
+    );
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent 0,
-      #000 18px,
+      transparent var(--sidebar-bleed-top),
+      #000 calc(var(--sidebar-bleed-top) + var(--sidebar-fade-size)),
       #000 100%
     );
   }
@@ -343,13 +367,15 @@ textarea,
     mask-image: linear-gradient(
       to bottom,
       #000 0,
-      #000 calc(100% - 18px),
+      #000 calc(100% - var(--sidebar-bleed-bottom) - var(--sidebar-fade-size)),
+      transparent calc(100% - var(--sidebar-bleed-bottom)),
       transparent 100%
     );
     -webkit-mask-image: linear-gradient(
       to bottom,
       #000 0,
-      #000 calc(100% - 18px),
+      #000 calc(100% - var(--sidebar-bleed-bottom) - var(--sidebar-fade-size)),
+      transparent calc(100% - var(--sidebar-bleed-bottom)),
       transparent 100%
     );
   }
@@ -358,15 +384,19 @@ textarea,
     mask-image: linear-gradient(
       to bottom,
       transparent 0,
-      #000 18px,
-      #000 calc(100% - 18px),
+      transparent var(--sidebar-bleed-top),
+      #000 calc(var(--sidebar-bleed-top) + var(--sidebar-fade-size)),
+      #000 calc(100% - var(--sidebar-bleed-bottom) - var(--sidebar-fade-size)),
+      transparent calc(100% - var(--sidebar-bleed-bottom)),
       transparent 100%
     );
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent 0,
-      #000 18px,
-      #000 calc(100% - 18px),
+      transparent var(--sidebar-bleed-top),
+      #000 calc(var(--sidebar-bleed-top) + var(--sidebar-fade-size)),
+      #000 calc(100% - var(--sidebar-bleed-bottom) - var(--sidebar-fade-size)),
+      transparent calc(100% - var(--sidebar-bleed-bottom)),
       transparent 100%
     );
   }
@@ -381,6 +411,8 @@ textarea,
 }
 
 .sidebar-footer {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -814,6 +846,8 @@ textarea,
 }
 
 .catalog-offline {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

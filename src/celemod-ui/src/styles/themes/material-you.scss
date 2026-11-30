@@ -447,11 +447,14 @@ html[data-theme="material-you"] .sidebar {
 }
 
 html[data-theme="material-you"] .sidebar-scroll {
-  width: 76px;
+  --sidebar-bleed-top: 4px;
+  --sidebar-bleed-x: 0px;
+  --sidebar-bleed-bottom: 4px;
+  width: 100%;
 }
 
 html[data-theme="material-you"] .sidebar-items {
-  width: 76px;
+  width: 100%;
   align-items: center;
   gap: 4px;
 }
@@ -475,7 +478,7 @@ html[data-theme="material-you"] .sidebar-brand {
 }
 
 html[data-theme="material-you"] .sidebar-footer {
-  width: 76px;
+  width: 100%;
   align-items: center;
   gap: 4px;
   padding-top: 8px;

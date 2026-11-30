@@ -59,7 +59,14 @@ html[data-theme="fluent"] .sidebar {
   box-sizing: border-box;
 }
 
-html[data-theme="fluent"] .sidebar-scroll,
+html[data-theme="fluent"] .sidebar-scroll {
+  --sidebar-bleed-top: 6px;
+  --sidebar-bleed-x: 10px;
+  --sidebar-bleed-bottom: 4px;
+  width: calc(100% + var(--sidebar-bleed-x) * 2);
+  box-sizing: border-box;
+}
+
 html[data-theme="fluent"] .sidebar-items,
 html[data-theme="fluent"] .sidebar-footer {
   width: 100%;

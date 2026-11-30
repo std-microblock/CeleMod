@@ -267,6 +267,7 @@ export default function App() {
             className={`sidebar-scroll ${sidebarFade.top ? "fade-top" : ""} ${
               sidebarFade.bottom ? "fade-bottom" : ""
             }`}
+            data-scrollbar="off"
             onScroll={updateSidebarFade}
           >
             <div className="sidebar-items">
