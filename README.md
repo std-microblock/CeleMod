@@ -1,7 +1,7 @@
 [English](./README.en.md)
 
 <div align=center>
-<img src="src/celemod-ui/src/resources/Celemod.png" width="96" alt="CeleMod logo" />
+<img src="src/resources/Celemod.png" width="96" alt="CeleMod logo" />
 
 # CeleMod
 
@@ -61,14 +61,14 @@ An alternative mod manager for Celeste
 CeleMod 使用 Tauri 2、React、Zustand 和 Immer。需要 Node.js 20+、pnpm、Rust nightly，以及当前平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。
 
 ```bash
-pnpm --dir src/celemod-ui install
-pnpm --dir src/celemod-ui tauri dev
+pnpm install
+pnpm tauri dev
 ```
 
 前端检查与桌面端构建：
 
 ```bash
-pnpm --dir src/celemod-ui typecheck
-pnpm --dir src/celemod-ui build
-pnpm --dir src/celemod-ui tauri build
+pnpm typecheck
+pnpm build
+pnpm tauri build
 ```

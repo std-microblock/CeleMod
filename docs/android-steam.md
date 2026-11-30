@@ -53,7 +53,7 @@ Android 通过已存在的 Everest/CoreCLR 路径运行，不执行 depot 内的
 状态逻辑单测：
 
 ```powershell
-pnpm --dir src/celemod-ui exec node --import tsx --test src/components/steamState.test.ts src/components/steamDownload.test.ts
+pnpm test -- src/components/steamState.test.ts src/components/steamDownload.test.ts
 ```
 
 安装 Debug APK 并打开主页后，可在真机 WebView 上运行确定性 UX 回归：
@@ -78,7 +78,7 @@ node scripts/android-steam-ux-e2e.mjs
 ```powershell
 .local/dotnet-sdk/dotnet.exe run --project android/steam-tests
 .local/dotnet-sdk/dotnet.exe build android/steam/CeleMod.Steam.csproj
-pnpm --dir src/celemod-ui typecheck
+pnpm typecheck
 scripts/build-android.ps1
 ```
 

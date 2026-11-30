@@ -9,7 +9,7 @@ try {
     & "$PSScriptRoot/build-android-native.ps1"
     & "$PSScriptRoot/build-android-steam.ps1"
     if (!$SkipFrontend) {
-        pnpm --dir src/celemod-ui build
+        pnpm build
         if ($LASTEXITCODE) { throw 'Frontend build failed' }
     }
     $project = Join-Path $repo 'src-tauri/gen/android'

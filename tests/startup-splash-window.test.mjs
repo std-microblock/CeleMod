@@ -27,9 +27,9 @@ test("index.html enables deep window dragging and an inline spinning strawberry 
 
 test("desktop Tauri configs keep the main window hidden until the boot splash paints and never allocate a Windows console", () => {
   for (const configPath of [
-    "../../../src-tauri/tauri.conf.json",
-    "../../../src-tauri/tauri.windows.conf.json",
-    "../../../src-tauri/tauri.macos.conf.json",
+    "../src-tauri/tauri.conf.json",
+    "../src-tauri/tauri.windows.conf.json",
+    "../src-tauri/tauri.macos.conf.json",
   ]) {
     const config = JSON.parse(readRepoFile(configPath));
     assert.equal(
@@ -40,11 +40,11 @@ test("desktop Tauri configs keep the main window hidden until the boot splash pa
   }
 
   const androidConfig = JSON.parse(
-    readRepoFile("../../../src-tauri/tauri.android.conf.json"),
+    readRepoFile("../src-tauri/tauri.android.conf.json"),
   );
   assert.notEqual(androidConfig.app.windows[0].visible, false);
 
-  const backendRs = readRepoFile("../../../src-tauri/src/backend.rs");
+  const backendRs = readRepoFile("../src-tauri/src/backend.rs");
   assert.doesNotMatch(
     backendRs,
     /\bAllocConsole\b/,
@@ -79,7 +79,7 @@ test("StartupSplash styles expose all eight edge and corner resize handles", () 
 
 test("Tauri default capabilities permit both dragging and resize-dragging", () => {
   const capabilities = JSON.parse(
-    readRepoFile("../../../src-tauri/capabilities/default.json"),
+    readRepoFile("../src-tauri/capabilities/default.json"),
   );
   assert.ok(
     capabilities.permissions.includes("core:window:allow-start-dragging"),

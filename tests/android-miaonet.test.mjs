@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const backend = read("../../../src-tauri/src/backend.rs");
+const backend = read("../src-tauri/src/backend.rs");
 
 for (const name of ["start_miaonet_oauth", "save_miaonet_settings", "logout_miaonet"]) {
   test(`${name} keeps blocking Android plugin calls off the WebView thread`, () => {
@@ -13,7 +13,7 @@ for (const name of ["start_miaonet_oauth", "save_miaonet_settings", "logout_miao
   });
 }
 test("native game status covers both running and queued launches", () => {
-  const plugin = read("../../../android/runtime/src/com/celemod/runtime/RuntimePlugin.kt");
+  const plugin = read("../android/runtime/src/com/celemod/runtime/RuntimePlugin.kt");
   assert.match(plugin, /fun gameState[^]*?gameRunning\(\) \|\| SteamBridge.launching/);
   assert.match(plugin, /processName == activity.packageName \+ ":game"/);
 });
@@ -24,10 +24,10 @@ test("authorization rechecks the game before saving and binds both loopbacks", (
 });
 
 test("Android authorization starts a bounded foreground service before opening the browser", () => {
-  const plugin = read("../../../android/runtime/src/com/celemod/runtime/RuntimePlugin.kt");
+  const plugin = read("../android/runtime/src/com/celemod/runtime/RuntimePlugin.kt");
   const command = plugin.slice(plugin.indexOf("@Command fun openMiaoNetAuth"), plugin.indexOf("@Command fun finishMiaoNetAuth"));
   assert.ok(command.indexOf("startForegroundService") < command.indexOf("activity.startActivity"));
-  const service = read("../../../android/runtime/src/com/celemod/runtime/MiaoNetAuthService.kt");
+  const service = read("../android/runtime/src/com/celemod/runtime/MiaoNetAuthService.kt");
   assert.match(service, /startForeground\(21472/);
   assert.match(service, /postDelayed\(expire, 360_000\)/);
   assert.match(backend, /impl Drop for MiaoNetOauthGuard[^]*?finish_miaonet_auth/);

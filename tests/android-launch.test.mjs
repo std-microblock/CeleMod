@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const backend = read("../../../src-tauri/src/backend.rs");
+const backend = read("../src-tauri/src/backend.rs");
 
 // run_mobile_plugin uses a blocking channel receive. Even when Kotlin uses a
 // worker, a synchronous Tauri command prevents the WebView from polling/cancelling.
@@ -18,7 +18,7 @@ for (const name of ["start_game", "start_game_directly", "restart_game_with_load
 }
 
 test("launch sync clears stale progress before runtime startup and propagates failure", () => {
-  const bridge = read("../../../android/runtime/src/com/celemod/runtime/SteamBridge.kt");
+  const bridge = read("../android/runtime/src/com/celemod/runtime/SteamBridge.kt");
   const exclusive = bridge.slice(bridge.indexOf("private fun exclusive("), bridge.indexOf("fun command("));
   assert.match(exclusive, /JSONObject\(\)\.put\("stage", "connecting"\)/);
   assert.ok(exclusive.indexOf('"connecting"') < exclusive.indexOf("block()"));

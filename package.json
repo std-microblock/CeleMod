@@ -1,14 +1,14 @@
 {
-  "name": "celemod-ui",
+  "name": "celemod",
   "version": "1.3.1",
   "private": true,
   "scripts": {
     "dev": "vite",
     "start": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:standalone": "node scripts/tauri.mjs build --no-bundle",
+    "build:standalone": "tauri build --no-bundle",
     "preview": "vite preview",
-    "tauri": "node scripts/tauri.mjs",
+    "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "translate": "di18n sync",
