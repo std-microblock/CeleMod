@@ -24,7 +24,7 @@ let mainWindowRevealScheduled = false;
 
 declare global {
   interface Window {
-    __CELEMOD_BOOT_REVEAL_TIMER__?: number;
+    __CELEMOD_BOOT_SPIN_START__?: number;
   }
 }
 
@@ -32,10 +32,6 @@ export function revealMainWindowOnce(
   backgroundColor: WindowRgba,
   preloadImageSrc?: string,
 ) {
-  if (window.__CELEMOD_BOOT_REVEAL_TIMER__) {
-    window.clearTimeout(window.__CELEMOD_BOOT_REVEAL_TIMER__);
-    delete window.__CELEMOD_BOOT_REVEAL_TIMER__;
-  }
   if (mainWindowRevealScheduled || !("__TAURI_INTERNALS__" in window)) return;
   mainWindowRevealScheduled = true;
 
@@ -53,9 +49,7 @@ export function revealMainWindowOnce(
     );
   };
 
-  // Hidden WebView2 windows may throttle rAF, so bound the wait with a short
-  // timer while still letting normal runs wait two frames for layout + paint.
-  const fallbackTimer = window.setTimeout(reveal, 120);
+  const fallbackTimer = window.setTimeout(reveal, 32);
   const scheduleFrames = () => {
     if (revealed) return;
     raf1 = window.requestAnimationFrame(() => {

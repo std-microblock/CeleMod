@@ -123,9 +123,24 @@ export function StartupSplash({
   const shadowRef = useRef<HTMLDivElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
 
-  const shownAtRef = useRef<number>(visible ? performance.now() : 0);
-  const spinStartRef = useRef<number>(visible ? performance.now() : 0);
-  const latestSpinRef = useRef<SpinSnapshot>(computeSpinState(0));
+  const initialSpinOrigin =
+    visible &&
+    typeof window.__CELEMOD_BOOT_SPIN_START__ === "number" &&
+    Number.isFinite(window.__CELEMOD_BOOT_SPIN_START__)
+      ? window.__CELEMOD_BOOT_SPIN_START__
+      : visible
+        ? performance.now()
+        : 0;
+
+  const shownAtRef = useRef<number>(initialSpinOrigin);
+  const spinStartRef = useRef<number>(initialSpinOrigin);
+  const latestSpinRef = useRef<SpinSnapshot>(
+    computeSpinState(
+      visible
+        ? Math.max(0, (performance.now() - initialSpinOrigin) / 1000)
+        : 0,
+    ),
+  );
   const rollTargetElRef = useRef<HTMLElement | null>(null);
   const lastTargetDeltaRef = useRef<{
     dx: number;
@@ -139,6 +154,7 @@ export function StartupSplash({
   onCoveringChangeRef.current = onCoveringChange;
 
   useEffect(() => {
+    delete window.__CELEMOD_BOOT_SPIN_START__;
     return () => {
       onHandoffChangeRef.current(false);
     };
@@ -243,9 +259,19 @@ export function StartupSplash({
     return () => window.clearTimeout(timer);
   }, [phase, visible]);
 
-  // Reset inline styles cleanly whenever entering the spinning phase.
+  // Reset inline styles cleanly whenever entering the spinning phase, applying
+  // the current spin angle synchronously so handing off from the HTML boot
+  // strawberry never jumps back to 0deg on the first frame.
   useLayoutEffect(() => {
     if (phase !== "spinning") return;
+    const reducedMotion = prefersReducedMotion();
+    const elapsedSec = Math.max(
+      0,
+      (performance.now() - spinStartRef.current) / 1000,
+    );
+    const state = computeSpinState(elapsedSec);
+    latestSpinRef.current = state;
+
     if (backdropRef.current) backdropRef.current.style.opacity = "1";
     if (chromeRef.current) {
       chromeRef.current.style.opacity = "1";
@@ -253,10 +279,22 @@ export function StartupSplash({
     }
     if (moverRef.current) {
       moverRef.current.style.opacity = "1";
-      moverRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+      moverRef.current.style.transform = reducedMotion
+        ? "translate3d(0, 0, 0) scale(1)"
+        : `translate3d(0px, ${state.bobY.toFixed(2)}px, 0px) scale(1)`;
     }
     if (strawberryRef.current) {
-      strawberryRef.current.style.setProperty("--splash-depth", "1");
+      strawberryRef.current.style.setProperty(
+        "--splash-depth",
+        reducedMotion ? "0" : "1",
+      );
+      strawberryRef.current.style.transform = reducedMotion
+        ? "none"
+        : `rotateX(${state.tiltX.toFixed(2)}deg) rotateY(${state.angleY.toFixed(2)}deg)`;
+    }
+    if (shadowRef.current && !reducedMotion) {
+      shadowRef.current.style.transform = `scale(${state.shadowScale.toFixed(3)})`;
+      shadowRef.current.style.opacity = state.shadowOpacity.toFixed(3);
     }
   }, [phase]);
 

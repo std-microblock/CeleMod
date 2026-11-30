@@ -1,10 +1,24 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+function inlineBootSplashLogo(): Plugin {
+  const logoPath = resolve(__dirname, "src/resources/Celemod.png");
+  const getLogoDataUri = () =>
+    `data:image/png;base64,${readFileSync(logoPath).toString("base64")}`;
+
+  return {
+    name: "inline-boot-splash-logo",
+    transformIndexHtml(html) {
+      return html.replace("__BOOT_SPLASH_LOGO__", getLogoDataUri());
+    },
+  };
+}
 
 export default defineConfig({
   base: "./",
-  plugins: [react()],
+  plugins: [react(), inlineBootSplashLogo()],
   resolve: {
     alias: {
       locales: resolve(__dirname, "locales"),

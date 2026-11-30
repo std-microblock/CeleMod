@@ -7,11 +7,13 @@ import * as sass from "sass";
 const readRepoFile = (relativePath) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
-test("index.html enables deep window dragging and an opaque boot canvas before React mounts", () => {
+test("index.html enables deep window dragging and an inline spinning strawberry boot splash before React mounts", () => {
   const html = readRepoFile("../index.html");
   assert.match(html, /<html\b[^>]*data-tauri-drag-region="deep"/);
   assert.match(html, /<html\b[^>]*class="[^"]*\bis-booting\b/);
   assert.match(html, /<script\s+src="\.\/startup-boot\.js"><\/script>/);
+  assert.match(html, /class="boot-splash-strawberry"/);
+  assert.match(html, /__BOOT_SPLASH_LOGO__/);
   assert.match(html, /#131313/);
   assert.match(html, /#202020/);
   assert.match(html, /#141218/);
@@ -19,9 +21,11 @@ test("index.html enables deep window dragging and an opaque boot canvas before R
   const bootScript = readRepoFile("../public/startup-boot.js");
   assert.match(bootScript, /celemod-preferences/);
   assert.match(bootScript, /data-theme/);
+  assert.match(bootScript, /show_main_window/);
+  assert.match(bootScript, /__CELEMOD_BOOT_SPIN_START__/);
 });
 
-test("desktop Tauri configs keep the main window hidden until the first painted frame", () => {
+test("desktop Tauri configs keep the main window hidden until the boot splash paints and never allocate a Windows console", () => {
   for (const configPath of [
     "../../../src-tauri/tauri.conf.json",
     "../../../src-tauri/tauri.windows.conf.json",
@@ -39,6 +43,13 @@ test("desktop Tauri configs keep the main window hidden until the first painted 
     readRepoFile("../../../src-tauri/tauri.android.conf.json"),
   );
   assert.notEqual(androidConfig.app.windows[0].visible, false);
+
+  const backendRs = readRepoFile("../../../src-tauri/src/backend.rs");
+  assert.doesNotMatch(
+    backendRs,
+    /\bAllocConsole\b/,
+    "release startup must not allocate a black Windows console window",
+  );
 });
 
 test("StartupSplash styles expose all eight edge and corner resize handles", () => {

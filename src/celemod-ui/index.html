@@ -28,41 +28,95 @@
       html.is-booting[data-theme="material-you"],
       html.is-booting[data-theme="material-you"] body,
       html.is-booting[data-theme="material-you"] #root {
-        background: #141218;
+        background-color: #141218;
+        background-image:
+          radial-gradient(
+            900px 500px at 100% -10%,
+            rgb(103 80 164 / 20%),
+            transparent 72%
+          ),
+          radial-gradient(
+            700px 460px at -10% 100%,
+            rgb(239 184 200 / 9%),
+            transparent 72%
+          );
       }
 
       html.is-booting .boot-splash {
+        position: fixed;
+        inset: 0;
         display: flex;
-        width: 100%;
-        height: 100%;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        padding: 24px;
+        box-sizing: border-box;
+        user-select: none;
       }
 
-      html.is-booting .boot-splash-spinner {
-        width: 28px;
-        height: 28px;
-        border: 2.5px solid rgba(255, 255, 255, 0.14);
-        border-top-color: #a77fdb;
+      html.is-booting .boot-splash-anchor {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        flex: 0 0 96px;
+      }
+
+      html.is-booting .boot-splash-mover {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        perspective: 560px;
+        perspective-origin: 50% 50%;
+      }
+
+      html.is-booting .boot-splash-strawberry {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        image-rendering: pixelated;
+        pointer-events: none;
+        user-select: none;
+        transform-origin: center center;
+        will-change: transform;
+        animation: boot-strawberry-spin 1.714286s linear infinite;
+      }
+
+      html.is-booting .boot-splash-shadow {
+        position: absolute;
+        left: 50%;
+        bottom: -14px;
+        width: 56px;
+        height: 11px;
+        margin-left: -28px;
         border-radius: 50%;
-        animation: boot-splash-spin 700ms linear infinite;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(0, 0, 0, 0.55) 0%,
+          rgba(0, 0, 0, 0) 72%
+        );
+        opacity: 0.34;
+        pointer-events: none;
       }
 
-      html.is-booting[data-theme="fluent"] .boot-splash-spinner {
-        border-top-color: #60cdff;
-      }
-
-      html.is-booting[data-theme="material-you"] .boot-splash-spinner {
-        border-top-color: #d0bcff;
-      }
-
-      @keyframes boot-splash-spin {
+      @keyframes boot-strawberry-spin {
         from {
-          transform: rotate(0deg);
+          transform: rotateY(0deg);
         }
 
         to {
-          transform: rotate(360deg);
+          transform: rotateY(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html.is-booting .boot-splash-strawberry {
+          animation: none;
+        }
+
+        html.is-booting .boot-splash-shadow {
+          display: none;
         }
       }
     </style>
@@ -71,7 +125,17 @@
     <div class="dummy"></div>
     <div id="root">
       <div class="boot-splash" aria-hidden="true">
-        <span class="boot-splash-spinner"></span>
+        <div class="boot-splash-anchor">
+          <div class="boot-splash-mover">
+            <img
+              class="boot-splash-strawberry"
+              src="__BOOT_SPLASH_LOGO__"
+              alt=""
+              draggable="false"
+            />
+          </div>
+          <div class="boot-splash-shadow"></div>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/index.tsx"></script>

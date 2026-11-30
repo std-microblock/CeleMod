@@ -6217,20 +6217,6 @@ fn write_frontend_log(level: String, message: String) {
     crate::logging::frontend(&level, &message);
 }
 
-#[cfg(all(windows, not(debug_assertions)))]
-fn initialize_windows_console() {
-    unsafe {
-        use winapi::um::{
-            consoleapi::AllocConsole,
-            winuser::{SW_HIDE, ShowWindow},
-        };
-
-        if AllocConsole() != 0 {
-            ShowWindow(winapi::um::wincon::GetConsoleWindow(), SW_HIDE);
-        }
-    }
-}
-
 #[tauri::command]
 fn get_database_path() -> String {
     let Some(home_dir) = dirs::home_dir() else {
@@ -7808,9 +7794,6 @@ mod legacy_loader_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(all(windows, not(debug_assertions)))]
-    initialize_windows_console();
-
     let args = std::env::args().collect::<Vec<_>>();
     if args.iter().any(|arg| arg == "--test-mode") {
         TEST_MODE.store(true, Ordering::Relaxed);
@@ -7886,7 +7869,16 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             #[cfg(any(windows, target_os = "linux"))]
-            app.deep_link().register_all()?;
+            {
+                let register_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = register_handle.deep_link().register_all() {
+                        crate::logging::warn(format_args!(
+                            "Failed to register deep-link schemes: {error}"
+                        ));
+                    }
+                });
+            }
 
             if let Some(urls) = app.deep_link().get_current()? {
                 emit_deep_links(app.handle(), urls);
