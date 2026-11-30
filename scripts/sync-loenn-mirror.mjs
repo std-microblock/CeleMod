@@ -67,7 +67,10 @@ const PLATFORMS = ULTRA
         platform: "macos",
         suffix: "-macos.zip",
         packageType: "zip",
-        executable: "Lönn.app/Contents/MacOS/Lönn.sh",
+        // v1.1.17 renamed the bundle so it can coexist with vanilla Lönn; older releases use
+        // Lönn.app, so accept either name and record whichever one the archive contains.
+        executable: "LoennUltra.app/Contents/MacOS/Lönn.sh",
+        executableFallbacks: ["Lönn.app/Contents/MacOS/Lönn.sh"],
       },
     ]
   : [
@@ -264,6 +267,7 @@ const downloadAssets = (release, directory) => {
       platform: entry.platform,
       packageType: entry.packageType,
       executable: entry.executable ?? path.basename(file),
+      executableFallbacks: entry.executableFallbacks ?? [],
       fileName: path.basename(file),
       filePath: file,
       size: stats.size,
@@ -273,10 +277,12 @@ const downloadAssets = (release, directory) => {
 };
 
 const verifyExecutable = (asset) => {
-  if (asset.packageType !== "zip" || SKIP_EXE_CHECK) return;
+  if (asset.packageType !== "zip" || SKIP_EXE_CHECK) return asset.executable;
   const entries = listZipEntries(asset.filePath);
-  const wanted = asset.executable.normalize("NFC").toLowerCase();
-  const found = entries.find((entry) => entry.toLowerCase() === wanted);
+  const wanted = [asset.executable, ...(asset.executableFallbacks ?? [])]
+    .filter(Boolean)
+    .map((value) => value.normalize("NFC").toLowerCase());
+  const found = entries.find((entry) => wanted.includes(entry.toLowerCase()));
   if (!found) {
     throw new Error(
       `${asset.fileName} does not contain ${asset.executable} (top-level entries: ${entries
@@ -284,6 +290,7 @@ const verifyExecutable = (asset) => {
         .join(", ")})`,
     );
   }
+  return found;
 };
 
 const headOrRange = async (url, expectedSize) => {
@@ -411,7 +418,8 @@ const main = async () => {
     log(`downloading ${release.version} assets into ${workDir}`);
     const assets = downloadAssets(release, workDir);
     for (const asset of assets) {
-      verifyExecutable(asset);
+      const resolved = verifyExecutable(asset);
+      if (resolved) asset.executable = resolved;
       log(`  ${asset.platform}: ${asset.fileName} ${asset.size}B sha256=${asset.sha256}`);
     }
 
