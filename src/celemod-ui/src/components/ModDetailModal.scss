@@ -1708,6 +1708,7 @@
     background: #6ad491;
   }
 
+  &.is-version-mismatch .dep-status-dot,
   &.is-disabled .dep-status-dot,
   &.is-optional-missing .dep-status-dot {
     background: #ffc66d;
@@ -1760,6 +1761,10 @@
 
     .dep-cur-version {
       color: var(--detail-fg-muted);
+
+      &.is-outdated {
+        color: #ffd58c;
+      }
     }
   }
 
@@ -1827,6 +1832,17 @@
 
     &:active:not(:disabled) {
       transform: scale(0.96);
+    }
+
+    &.is-warning {
+      border-color: rgba(255, 198, 109, 0.36);
+      background: rgba(255, 198, 109, 0.14);
+      color: #ffdc9c;
+
+      &:hover:not(:disabled) {
+        border-color: rgba(255, 198, 109, 0.56);
+        background: rgba(255, 198, 109, 0.24);
+      }
     }
 
     &.is-danger {

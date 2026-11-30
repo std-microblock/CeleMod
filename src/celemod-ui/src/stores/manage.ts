@@ -74,7 +74,7 @@ export interface ManageModFile {
   enabled: boolean;
 }
 
-const compareVersion = (left: string, right: string) => {
+export const compareManageVersion = (left: string, right: string) => {
   const normalize = (value: string) =>
     value.split(/[.-]/).map((part) => Number(part) || 0);
   const a = normalize(left);
@@ -85,6 +85,8 @@ const compareVersion = (left: string, right: string) => {
   }
   return 0;
 };
+
+const compareVersion = compareManageVersion;
 
 /// Picks the file that represents a Mod name in the tree.  An enabled file
 /// wins over a disabled one, so the row keeps showing what the game loads.
@@ -806,4 +808,6 @@ export const selectVisibleRootNames = ({
     );
 };
 
+export const everestDependencyNames = EVEREST_DEPENDENCIES;
+export const builtinDependencyNames = BUILTIN_EXCLUDED;
 export const excludedDependencyNames = EXCLUDED_DEPENDENCIES;

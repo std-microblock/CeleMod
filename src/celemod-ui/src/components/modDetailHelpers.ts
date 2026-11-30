@@ -1,3 +1,4 @@
+import { extractEverestBuild } from "../api/everestUpdate";
 import type { Content, Credit } from "../api/wegfan";
 import {
   getModPageUrl,
@@ -5,6 +6,14 @@ import {
   type ModPageLinks,
 } from "../modPage";
 import type { ModPageSource } from "../states";
+import {
+  alternativesCovering,
+  builtinDependencyNames,
+  compareManageVersion,
+  everestDependencyNames,
+  type ManageDependency,
+  type ManageNode,
+} from "../stores/manage";
 
 export interface NormalizedCreditAuthor {
   name: string;
@@ -145,6 +154,157 @@ export const normalizeCredits = (
   }
 
   return [];
+};
+
+export type ManageDependencyRowState =
+  | "healthy"
+  | "version"
+  | "disabled"
+  | "missing"
+  | "optional-missing";
+
+export interface ResolvedManageDependencyRow {
+  kind: "builtin" | "everest" | "mod";
+  state: ManageDependencyRowState;
+  currentVersion: string | null;
+  isOutdated: boolean;
+  coveredBy: string | null;
+  navigateModName: string | null;
+  canOpenEverestPage: boolean;
+  canDownload: boolean;
+  canEnable: boolean;
+}
+
+export const formatEverestVersionLabel = (version: string): string | null => {
+  const trimmed = version.trim();
+  if (!trimmed) return null;
+  return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
+};
+
+export const resolveManageDependencyRow = (
+  dep: ManageDependency,
+  nodes: Record<string, ManageNode>,
+  currentEverestVersion = "",
+): ResolvedManageDependencyRow => {
+  if (builtinDependencyNames.has(dep.name)) {
+    return {
+      kind: "builtin",
+      state: "healthy",
+      currentVersion: null,
+      isOutdated: false,
+      coveredBy: null,
+      navigateModName: null,
+      canOpenEverestPage: false,
+      canDownload: false,
+      canEnable: false,
+    };
+  }
+
+  if (everestDependencyNames.has(dep.name)) {
+    const currentVersion = formatEverestVersionLabel(currentEverestVersion);
+    if (!currentVersion) {
+      return {
+        kind: "everest",
+        state: dep.optional ? "optional-missing" : "missing",
+        currentVersion: null,
+        isOutdated: false,
+        coveredBy: null,
+        navigateModName: null,
+        canOpenEverestPage: true,
+        canDownload: false,
+        canEnable: false,
+      };
+    }
+    const installedBuild = extractEverestBuild(currentEverestVersion);
+    const requiredBuild = extractEverestBuild(dep.version);
+    const isOutdated = installedBuild > 0 && requiredBuild > installedBuild;
+    return {
+      kind: "everest",
+      state: isOutdated ? "version" : "healthy",
+      currentVersion,
+      isOutdated,
+      coveredBy: null,
+      navigateModName: null,
+      canOpenEverestPage: true,
+      canDownload: false,
+      canEnable: false,
+    };
+  }
+
+  const depNode = nodes[dep.name];
+  const coveredBy = alternativesCovering(dep.name, nodes)[0] ?? null;
+
+  if (!depNode) {
+    if (coveredBy) {
+      return {
+        kind: "mod",
+        state: "healthy",
+        currentVersion: null,
+        isOutdated: false,
+        coveredBy,
+        navigateModName: coveredBy,
+        canOpenEverestPage: false,
+        canDownload: false,
+        canEnable: false,
+      };
+    }
+    return {
+      kind: "mod",
+      state: dep.optional ? "optional-missing" : "missing",
+      currentVersion: null,
+      isOutdated: false,
+      coveredBy: null,
+      navigateModName: null,
+      canOpenEverestPage: false,
+      canDownload: true,
+      canEnable: false,
+    };
+  }
+
+  const isOutdated =
+    Boolean(dep.version.trim()) &&
+    compareManageVersion(depNode.version, dep.version) < 0;
+  const currentVersion = depNode.version ? `v${depNode.version}` : null;
+
+  if (depNode.enabled) {
+    return {
+      kind: "mod",
+      state: isOutdated ? "version" : "healthy",
+      currentVersion,
+      isOutdated,
+      coveredBy: null,
+      navigateModName: dep.name,
+      canOpenEverestPage: false,
+      canDownload: false,
+      canEnable: false,
+    };
+  }
+
+  if (coveredBy) {
+    return {
+      kind: "mod",
+      state: isOutdated ? "version" : "healthy",
+      currentVersion,
+      isOutdated,
+      coveredBy,
+      navigateModName: dep.name,
+      canOpenEverestPage: false,
+      canDownload: false,
+      canEnable: false,
+    };
+  }
+
+  return {
+    kind: "mod",
+    state: "disabled",
+    currentVersion,
+    isOutdated,
+    coveredBy: null,
+    navigateModName: dep.name,
+    canOpenEverestPage: false,
+    canDownload: false,
+    canEnable: true,
+  };
 };
 
 export const resolveExternalLinks = (

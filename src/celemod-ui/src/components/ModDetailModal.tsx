@@ -32,6 +32,7 @@ import {
   matchCloudSubmission,
   normalizeCredits,
   resolveExternalLinks,
+  resolveManageDependencyRow,
   type NormalizedCreditGroup,
 } from "./modDetailHelpers";
 
@@ -1397,6 +1398,12 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
   const alwaysOnMods = useAppStore((state) => state.alwaysOnMods);
   const comments = useAppStore((state) => state.modComments);
   const modPageSource = useAppStore((state) => state.modPageSource);
+  const liveEverestVersion = useAppStore(
+    (state) => state.currentEverestVersion,
+  );
+  const setPage = useAppStore((state) => state.setPage);
+  const currentEverestVersion =
+    liveEverestVersion || props.currentEverestVersion;
 
   const catalogMod = props.getCatalogMod(activeName);
   const [cloud, setCloud] = useState<Content | null>(null);
@@ -1411,6 +1418,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
   const [downloadingDeps, setDownloadingDeps] = useState<
     Record<string, "loading" | "done" | "failed">
   >({});
+  const [updatingDeps, setUpdatingDeps] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string>("");
   const [editingRemark, setEditingRemark] = useState(false);
   const [remarkDraft, setRemarkDraft] = useState("");
@@ -1433,6 +1441,11 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
     setEditingRemark(false);
     bodyRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, []);
+
+  const openEverestPage = useCallback(() => {
+    popup.hide();
+    setPage("Everest");
+  }, [popup, setPage]);
 
   useEffect(() => {
     setCloud(null);
@@ -1509,7 +1522,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
     node.name,
     nodes,
     props.checkOptional,
-    props.currentEverestVersion,
+    currentEverestVersion,
   );
   const updateInfo = props.getUpdateInfo(node.name);
   const screenshots: ModDetailScreenshot[] =
@@ -1647,99 +1660,208 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
       });
   };
 
+  const handleUpdateDep = (depName: string) => {
+    setUpdatingDeps((prev) => ({ ...prev, [depName]: true }));
+    void props.actions.updateNode(depName).finally(() => {
+      setUpdatingDeps((prev) => ({ ...prev, [depName]: false }));
+    });
+  };
+
   const renderDependencyRow = (dep: {
     name: string;
     version: string;
     optional: boolean;
   }) => {
-    const depNode = nodes[dep.name];
+    const row = resolveManageDependencyRow(dep, nodes, currentEverestVersion);
     const dlState = downloadingDeps[dep.name];
-    const isInstalled = Boolean(depNode);
-    const isEnabled = Boolean(depNode?.enabled);
+    const depUpdateInfo =
+      row.kind === "mod" && row.state === "version"
+        ? props.getUpdateInfo(dep.name)
+        : null;
+    const depUpdating = Boolean(updatingDeps[dep.name]);
+    const rowStateClass =
+      row.state === "healthy"
+        ? "is-healthy"
+        : row.state === "version"
+          ? "is-version-mismatch"
+          : row.state === "disabled"
+            ? "is-disabled"
+            : row.state === "optional-missing"
+              ? "is-optional-missing"
+              : "is-missing";
+    const onRowClick = row.navigateModName
+      ? () => navigateToMod(row.navigateModName!)
+      : row.canOpenEverestPage
+        ? openEverestPage
+        : undefined;
+
+    let statusLabel: string;
+    let statusTone: "tone-success" | "tone-warning" | "tone-danger";
+    if (row.kind === "builtin") {
+      statusLabel = _i18n.t("游戏本体");
+      statusTone = "tone-success";
+    } else if (row.kind === "everest") {
+      if (row.state === "healthy") {
+        statusLabel = _i18n.t("已安装");
+        statusTone = "tone-success";
+      } else if (row.state === "version") {
+        statusLabel = _i18n.t("版本不匹配");
+        statusTone = "tone-warning";
+      } else {
+        statusLabel = _i18n.t("未安装");
+        statusTone = dep.optional ? "tone-warning" : "tone-danger";
+      }
+    } else if (row.state === "healthy") {
+      statusLabel = row.coveredBy
+        ? _i18n.t("由 {name} 替代", { name: row.coveredBy })
+        : _i18n.t("已启用");
+      statusTone = "tone-success";
+    } else if (row.state === "version") {
+      statusLabel = row.coveredBy
+        ? `${_i18n.t("由 {name} 替代", { name: row.coveredBy })} · ${_i18n.t("版本不匹配")}`
+        : _i18n.t("版本不匹配");
+      statusTone = "tone-warning";
+    } else if (row.state === "disabled") {
+      statusLabel = row.isOutdated
+        ? `${_i18n.t("已禁用")} · ${_i18n.t("版本不匹配")}`
+        : _i18n.t("已禁用");
+      statusTone = "tone-warning";
+    } else {
+      statusLabel = _i18n.t("未安装");
+      statusTone = dep.optional ? "tone-warning" : "tone-danger";
+    }
+
+    let actionNode: ReactNode = null;
+    if (row.kind === "everest") {
+      if (row.state === "version") {
+        actionNode = (
+          <button
+            type="button"
+            className="dep-mini-btn is-warning"
+            onClick={openEverestPage}
+          >
+            <Icon name="download" />
+            <span>{_i18n.t("更新 Everest")}</span>
+          </button>
+        );
+      } else if (row.state === "missing" || row.state === "optional-missing") {
+        actionNode = (
+          <button
+            type="button"
+            className={`dep-mini-btn ${dep.optional ? "" : "is-danger"}`}
+            onClick={openEverestPage}
+          >
+            <Icon name="i-right" />
+            <span>{_i18n.t("转到 Everest 页")}</span>
+          </button>
+        );
+      } else {
+        actionNode = (
+          <button
+            type="button"
+            className="dep-mini-btn is-ghost"
+            onClick={openEverestPage}
+            title={_i18n.t("转到 Everest 页")}
+          >
+            <Icon name="i-right" />
+          </button>
+        );
+      }
+    } else if (row.canDownload) {
+      actionNode = (
+        <button
+          type="button"
+          className={`dep-mini-btn ${dep.optional ? "" : "is-danger"}`}
+          disabled={dlState === "loading"}
+          onClick={() => handleDownloadDep(dep.name)}
+        >
+          <Icon name="download" />
+          <span>
+            {dlState === "loading"
+              ? _i18n.t("下载中…")
+              : dlState === "failed"
+                ? _i18n.t("重试")
+                : _i18n.t("下载")}
+          </span>
+        </button>
+      );
+    } else if (row.canEnable) {
+      actionNode = (
+        <button
+          type="button"
+          className="dep-mini-btn"
+          onClick={() => props.actions.switchNodes(dep.name, true, false)}
+        >
+          <Icon name="play" />
+          <span>{_i18n.t("启用")}</span>
+        </button>
+      );
+    } else if (depUpdateInfo?.hasUpdate && depUpdateInfo.version) {
+      actionNode = (
+        <button
+          type="button"
+          className="dep-mini-btn is-warning"
+          disabled={depUpdating}
+          onClick={() => handleUpdateDep(dep.name)}
+        >
+          <Icon name="download" />
+          <span>
+            {depUpdating
+              ? _i18n.t("更新中…")
+              : depUpdateInfo.state ||
+                _i18n.t("更新到 {version}", {
+                  version: depUpdateInfo.version,
+                })}
+          </span>
+        </button>
+      );
+    } else if (row.navigateModName) {
+      const targetModName = row.navigateModName;
+      actionNode = (
+        <button
+          type="button"
+          className="dep-mini-btn is-ghost"
+          onClick={() => navigateToMod(targetModName)}
+          title={_i18n.t("查看详情")}
+        >
+          <Icon name="i-right" />
+        </button>
+      );
+    }
 
     return (
       <div
         key={`${dep.optional ? "opt" : "req"}-${dep.name}`}
-        className={`mod-detail-dep-row ${
-          !isInstalled
-            ? dep.optional
-              ? "is-optional-missing"
-              : "is-missing"
-            : !isEnabled
-              ? "is-disabled"
-              : "is-healthy"
-        }`}
+        className={`mod-detail-dep-row ${rowStateClass}`}
       >
         <div
-          className={`dep-row-main ${isInstalled ? "clickable" : ""}`}
-          onClick={isInstalled ? () => navigateToMod(dep.name) : undefined}
+          className={`dep-row-main ${onRowClick ? "clickable" : ""}`}
+          onClick={onRowClick}
         >
           <span className="dep-status-dot" aria-hidden="true" />
           <div className="dep-row-title">
             <strong>{dep.name}</strong>
-            <span className="dep-req-version">≥ {dep.version}</span>
-            {depNode && (
-              <span className="dep-cur-version">v{depNode.version}</span>
+            {dep.version && (
+              <span className="dep-req-version">≥ {dep.version}</span>
+            )}
+            {row.currentVersion && (
+              <span
+                className={`dep-cur-version ${
+                  row.isOutdated ? "is-outdated" : ""
+                }`}
+              >
+                {row.currentVersion}
+              </span>
             )}
           </div>
           <div className="dep-row-status">
-            {!isInstalled ? (
-              <span
-                className={`dep-status-text ${
-                  dep.optional ? "tone-warning" : "tone-danger"
-                }`}
-              >
-                {_i18n.t("未安装")}
-              </span>
-            ) : !isEnabled ? (
-              <span className="dep-status-text tone-warning">
-                {_i18n.t("已禁用")}
-              </span>
-            ) : (
-              <span className="dep-status-text tone-success">
-                {_i18n.t("已启用")}
-              </span>
-            )}
+            <span className={`dep-status-text ${statusTone}`}>
+              {statusLabel}
+            </span>
           </div>
         </div>
 
-        <div className="dep-row-actions">
-          {!isInstalled ? (
-            <button
-              type="button"
-              className={`dep-mini-btn ${dep.optional ? "" : "is-danger"}`}
-              disabled={dlState === "loading"}
-              onClick={() => handleDownloadDep(dep.name)}
-            >
-              <Icon name="download" />
-              <span>
-                {dlState === "loading"
-                  ? _i18n.t("下载中…")
-                  : dlState === "failed"
-                    ? _i18n.t("重试")
-                    : _i18n.t("下载")}
-              </span>
-            </button>
-          ) : !isEnabled ? (
-            <button
-              type="button"
-              className="dep-mini-btn"
-              onClick={() => props.actions.switchNodes(dep.name, true, false)}
-            >
-              <Icon name="play" />
-              <span>{_i18n.t("启用")}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="dep-mini-btn is-ghost"
-              onClick={() => navigateToMod(dep.name)}
-              title={_i18n.t("查看详情")}
-            >
-              <Icon name="i-right" />
-            </button>
-          )}
-        </div>
+        {actionNode && <div className="dep-row-actions">{actionNode}</div>}
       </div>
     );
   };

@@ -534,5 +534,8 @@
   "同名重复文件": "Doppelte Mod-Dateien",
   "推荐": "Empfohlen",
   "最新": "Neueste",
-  "返回": "Zurück"
+  "返回": "Zurück",
+  "游戏本体": "Hauptspiel",
+  "更新 Everest": "Everest aktualisieren",
+  "由 {name} 替代": "Abgedeckt durch {name}"
 }

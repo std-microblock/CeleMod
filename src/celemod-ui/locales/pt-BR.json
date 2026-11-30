@@ -633,5 +633,8 @@
   "未设置备注": "Nenhuma observação definida",
   "同名重复文件": "Arquivos duplicados do mod",
   "推荐": "Principal",
-  "最新": "Mais recente"
+  "最新": "Mais recente",
+  "游戏本体": "Jogo base",
+  "更新 Everest": "Atualizar Everest",
+  "由 {name} 替代": "Substituído por {name}"
 }

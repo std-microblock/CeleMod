@@ -751,5 +751,8 @@
   "备注名称": "Custom Remark",
   "保存": "Save",
   "未设置备注": "No remark set",
-  "同名重复文件": "Duplicate Mod Files"
+  "同名重复文件": "Duplicate Mod Files",
+  "游戏本体": "Base game",
+  "更新 Everest": "Update Everest",
+  "由 {name} 替代": "Covered by {name}"
 }
