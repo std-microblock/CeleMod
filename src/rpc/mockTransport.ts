@@ -1303,7 +1303,7 @@ export function createMockRpcTransport(
       ]);
     }
 
-    if (url.includes("celeste.weg.fan/api/v2/submissions")) {
+    if (url.includes("celeste.weg.fan/api/v2/submission")) {
       const parsedUrl = new URL(url);
       const query = (parsedUrl.searchParams.get("search") || "").toLowerCase();
       const filtered = catalog
@@ -1375,15 +1375,19 @@ export function createMockRpcTransport(
         }));
 
       return jsonResponse({
-        content: filtered,
-        currentPage: 1,
-        pageSize: 20,
-        totalPages: 1,
-        totalElements: filtered.length,
-        isFirstPage: true,
-        isLastPage: true,
-        hasNextPage: false,
-        hasPreviousPage: false,
+        code: 0,
+        message: "ok",
+        data: {
+          content: filtered,
+          currentPage: 1,
+          pageSize: 20,
+          totalPages: 1,
+          totalElements: filtered.length,
+          isFirstPage: true,
+          isLastPage: true,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
       });
     }
 

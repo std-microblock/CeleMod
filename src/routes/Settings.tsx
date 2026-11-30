@@ -4,8 +4,8 @@ import { Icon } from "../components/Icon";
 import { Collapse } from "../components/Motion";
 import { ThemePicker } from "../components/ThemePicker";
 import { AccentColorPicker } from "../components/AccentColorPicker";
-import { useGlobalContext } from "../App";
 import { useEnableAcrylic } from "../context/theme";
+import { resolveSeedAccentColor } from "../themes/accent";
 import {
   FontScale,
   ModPageSource,
@@ -168,7 +168,6 @@ const FontScaleSwitch = ({
 
 export const Settings = () => {
   const i18n = useI18N();
-  const { theme: themeCtx } = useGlobalContext();
   const { enableAcrylic, setEnableAcrylic } = useEnableAcrylic();
   const [mirror, setMirror] = useMirror();
   const [useMultiThread, setUseMultiThread] = useUseMultiThread();
@@ -243,6 +242,19 @@ export const Settings = () => {
   );
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const accentColorMode = useAppStore((state) => state.accentColorMode);
+  const setAccentColorMode = useAppStore((state) => state.setAccentColorMode);
+  const customAccentColor = useAppStore((state) => state.customAccentColor);
+  const setCustomAccentColor = useAppStore(
+    (state) => state.setCustomAccentColor,
+  );
+  const systemAccentColor = useAppStore((state) => state.systemAccentColor);
+  const resolvedAccentColor = resolveSeedAccentColor(
+    theme,
+    accentColorMode,
+    customAccentColor,
+    systemAccentColor,
+  );
   const enablePageTransitions = useAppStore(
     (state) => state.enablePageTransitions,
   );
@@ -573,12 +585,12 @@ export const Settings = () => {
               <ThemePicker value={theme} onChange={setTheme} />
             </div>
             <AccentColorPicker
-              mode={themeCtx.accentColorMode}
-              onModeChange={themeCtx.setAccentColorMode}
-              customColor={themeCtx.customAccentColor}
-              onCustomColorChange={themeCtx.setCustomAccentColor}
-              systemColor={themeCtx.systemAccentColor}
-              resolvedColor={themeCtx.resolvedAccentColor}
+              mode={accentColorMode}
+              onModeChange={setAccentColorMode}
+              customColor={customAccentColor}
+              onCustomColorChange={setCustomAccentColor}
+              systemColor={systemAccentColor}
+              resolvedColor={resolvedAccentColor}
             />
             <SettingToggle
               title={_i18n.t("启用亚克力效果")}

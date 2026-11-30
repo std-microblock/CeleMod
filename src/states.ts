@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_ACCENT_COLOR_MODE,
   DEFAULT_CUSTOM_ACCENT_COLOR,
+  loadCachedSystemAccentColor,
   normalizeHexColor,
   type AccentColorMode,
 } from "./themes/accent";
@@ -150,6 +151,7 @@ interface AppState {
   theme: ThemeId;
   accentColorMode: AccentColorMode;
   customAccentColor: string;
+  systemAccentColor: string | null;
   modPageSource: ModPageSource;
   page: string;
   setCurrentProfileName: (value: string) => void;
@@ -195,6 +197,7 @@ interface AppState {
   setTheme: (value: ThemeId) => void;
   setAccentColorMode: (value: AccentColorMode) => void;
   setCustomAccentColor: (value: string) => void;
+  setSystemAccentColor: (value: string | null) => void;
   setModPageSource: (value: ModPageSource) => void;
   setPage: (value: string) => void;
 }
@@ -252,6 +255,7 @@ const setters = {
   setTheme: "theme",
   setAccentColorMode: "accentColorMode",
   setCustomAccentColor: "customAccentColor",
+  setSystemAccentColor: "systemAccentColor",
   setModPageSource: "modPageSource",
   setPage: "page",
 } as const;
@@ -313,6 +317,7 @@ export const useAppStore = create<AppState>()(
         theme: DEFAULT_THEME_ID,
         accentColorMode: DEFAULT_ACCENT_COLOR_MODE,
         customAccentColor: DEFAULT_CUSTOM_ACCENT_COLOR,
+        systemAccentColor: loadCachedSystemAccentColor(),
         modPageSource: "wegfan",
         page: "Home",
         ...actions,

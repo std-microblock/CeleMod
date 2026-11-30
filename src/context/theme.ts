@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useAppStore, useEnableAcrylic } from "../states";
 import { detectDesktopPlatform } from "../tauri/window";
 import { getTheme, THEME_REGISTRY, type ThemeId } from "../themes/registry";
 import {
   applyAccentTokensToRoot,
   deriveAccentTokens,
-  loadCachedSystemAccentColor,
   normalizeHexColor,
   probeCssSystemAccentColor,
   resolveSeedAccentColor,
@@ -29,8 +28,9 @@ export const createThemeContext = () => {
   const setCustomAccentColor = useAppStore(
     (state) => state.setCustomAccentColor,
   );
-  const [systemAccentColor, setSystemAccentColor] = useState<string | null>(
-    () => loadCachedSystemAccentColor(),
+  const systemAccentColor = useAppStore((state) => state.systemAccentColor);
+  const setSystemAccentColor = useAppStore(
+    (state) => state.setSystemAccentColor,
   );
 
   useEffect(() => {
