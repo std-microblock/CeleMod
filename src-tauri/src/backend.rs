@@ -37,6 +37,8 @@ static MIAONET_AUTHORIZATION_REVISION: AtomicU64 = AtomicU64::new(0);
 static WINDOWS_ACRYLIC_ENABLED: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
 static WINDOWS_ACRYLIC_SUSPENDED_FOR_MOVE_RESIZE: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "windows")]
+static WINDOWS_SNAP_OVERLAY_HIDDEN: AtomicBool = AtomicBool::new(false);
 
 fn is_test_mode() -> bool {
     TEST_MODE.load(Ordering::Relaxed)
@@ -5948,6 +5950,72 @@ fn celemod_hash() -> String {
     env!("GIT_HASH").to_string()
 }
 
+#[cfg(target_os = "windows")]
+fn find_windows_snap_overlay_hwnd(
+    parent: winapi::shared::windef::HWND,
+) -> Option<winapi::shared::windef::HWND> {
+    use winapi::um::winuser::FindWindowExW;
+
+    // `"TboSnapOverlay\0"` as UTF-16, matching `tauri-plugin-window-controls`.
+    const SNAP_OVERLAY_CLASS: &[u16] = &[
+        0x54, 0x62, 0x6f, 0x53, 0x6e, 0x61, 0x70, 0x4f, 0x76, 0x65, 0x72, 0x6c, 0x61, 0x79, 0x00,
+    ];
+
+    let overlay = unsafe {
+        FindWindowExW(
+            parent,
+            std::ptr::null_mut(),
+            SNAP_OVERLAY_CLASS.as_ptr(),
+            SNAP_OVERLAY_CLASS.as_ptr(),
+        )
+    };
+    if overlay.is_null() {
+        None
+    } else {
+        Some(overlay)
+    }
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn windows_snap_overlay_visibility_subclass_proc(
+    hwnd: winapi::shared::windef::HWND,
+    message: winapi::shared::minwindef::UINT,
+    wparam: winapi::shared::minwindef::WPARAM,
+    lparam: winapi::shared::minwindef::LPARAM,
+    subclass_id: winapi::shared::basetsd::UINT_PTR,
+    _ref_data: winapi::shared::basetsd::DWORD_PTR,
+) -> winapi::shared::minwindef::LRESULT {
+    use winapi::um::{
+        commctrl::{DefSubclassProc, RemoveWindowSubclass},
+        winuser::{SW_HIDE, ShowWindow, WM_DPICHANGED, WM_NCDESTROY, WM_SIZE},
+    };
+
+    if message == WM_NCDESTROY {
+        WINDOWS_SNAP_OVERLAY_HIDDEN.store(false, Ordering::Release);
+        unsafe {
+            RemoveWindowSubclass(
+                hwnd,
+                Some(windows_snap_overlay_visibility_subclass_proc),
+                subclass_id,
+            );
+        }
+        return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    }
+
+    let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+
+    if matches!(message, WM_SIZE | WM_DPICHANGED)
+        && WINDOWS_SNAP_OVERLAY_HIDDEN.load(Ordering::Acquire)
+        && let Some(overlay) = find_windows_snap_overlay_hwnd(hwnd)
+    {
+        unsafe {
+            ShowWindow(overlay, SW_HIDE);
+        }
+    }
+
+    result
+}
+
 #[tauri::command]
 fn enable_window_controls(window: tauri::WebviewWindow) -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -5964,6 +6032,59 @@ fn enable_window_controls(window: tauri::WebviewWindow) -> Result<(), String> {
 
     #[cfg(not(target_os = "windows"))]
     let _ = window;
+
+    Ok(())
+}
+
+#[tauri::command]
+fn set_window_controls_overlay_visible(
+    window: tauri::WebviewWindow,
+    visible: bool,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use winapi::{
+            shared::windef::HWND,
+            um::{
+                commctrl::{RemoveWindowSubclass, SetWindowSubclass},
+                winuser::{SW_HIDE, SW_SHOWNA, ShowWindow},
+            },
+        };
+
+        const SNAP_VISIBILITY_SUBCLASS_ID: usize = 0x4345_4C46;
+        WINDOWS_SNAP_OVERLAY_HIDDEN.store(!visible, Ordering::Release);
+        let hwnd = window
+            .hwnd()
+            .map_err(|error| format!("failed to get the Windows window handle: {error}"))?
+            .0 as isize;
+        window
+            .run_on_main_thread(move || {
+                let hwnd = hwnd as HWND;
+                unsafe {
+                    RemoveWindowSubclass(
+                        hwnd,
+                        Some(windows_snap_overlay_visibility_subclass_proc),
+                        SNAP_VISIBILITY_SUBCLASS_ID,
+                    );
+                    SetWindowSubclass(
+                        hwnd,
+                        Some(windows_snap_overlay_visibility_subclass_proc),
+                        SNAP_VISIBILITY_SUBCLASS_ID,
+                        0,
+                    );
+                }
+                if let Some(overlay) = find_windows_snap_overlay_hwnd(hwnd) {
+                    let hidden = WINDOWS_SNAP_OVERLAY_HIDDEN.load(Ordering::Acquire);
+                    unsafe {
+                        ShowWindow(overlay, if hidden { SW_HIDE } else { SW_SHOWNA });
+                    }
+                }
+            })
+            .map_err(|error| error.to_string())?;
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, visible);
 
     Ok(())
 }
@@ -7805,6 +7926,7 @@ pub fn run() {
             celemod_version,
             celemod_hash,
             enable_window_controls,
+            set_window_controls_overlay_visible,
             do_self_update,
             start_game_directly,
             check_everest_crash,

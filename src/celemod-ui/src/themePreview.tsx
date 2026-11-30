@@ -23,6 +23,10 @@ const sampleRows = [
 export function ThemePreview() {
   const [theme, setTheme] = useState<ThemeId>("vanilla");
   useEffect(() => {
+    document.documentElement.removeAttribute("data-tauri-drag-region");
+  }, []);
+
+  useEffect(() => {
     applyTheme(theme);
     const cleanup =
       theme === "material-you"

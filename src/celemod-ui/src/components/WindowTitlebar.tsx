@@ -1,38 +1,26 @@
 import _i18n from "src/i18n";
 import { useEffect, useRef, useState } from "react";
 import celemodLogo from "../resources/Celemod.png";
-import { callRemote } from "../tauri/commands";
+import { callRemote, invokeCommand } from "../tauri/commands";
 import { detectDesktopPlatform } from "../tauri/window";
 
-export function WindowTitlebar({ showBrand = false }: { showBrand?: boolean }) {
+export function WindowTitlebar({
+  showBrand = false,
+  splashCovering = false,
+}: {
+  showBrand?: boolean;
+  splashCovering?: boolean;
+}) {
   const titlebarRef = useRef<HTMLElement>(null);
+  const controlsEnabledRef = useRef(false);
+  const splashCoveringRef = useRef(splashCovering);
+  splashCoveringRef.current = splashCovering;
   const [version, setVersion] = useState("");
   const [hash, setHash] = useState("");
   const platform = detectDesktopPlatform();
 
   useEffect(() => {
     if (platform !== "windows") return;
-
-    let disposed = false;
-    const attachControls = () => {
-      if (disposed) return true;
-      const controls = document.getElementById("tbo-controls");
-      const titlebar = titlebarRef.current;
-      if (!controls || !titlebar) return false;
-      if (controls.parentElement !== titlebar) titlebar.appendChild(controls);
-      return true;
-    };
-
-    void callRemote("enable_window_controls")
-      .then(() => {
-        if (attachControls()) return;
-        const observer = new MutationObserver(() => {
-          if (attachControls()) observer.disconnect();
-        });
-        observer.observe(document.body, { childList: true });
-        window.setTimeout(() => observer.disconnect(), 3000);
-      })
-      .catch(console.error);
 
     void Promise.all([
       callRemote<string>("celemod_version"),
@@ -43,10 +31,67 @@ export function WindowTitlebar({ showBrand = false }: { showBrand?: boolean }) {
         setHash(nextHash.slice(0, 6));
       })
       .catch(console.error);
+  }, [platform]);
+
+  useEffect(() => {
+    if (platform !== "windows") return;
+
+    let disposed = false;
+    let observer: MutationObserver | undefined;
+    let timeoutId = 0;
+
+    const attachControls = () => {
+      if (disposed) return true;
+      const controls = document.getElementById("tbo-controls");
+      const titlebar = titlebarRef.current;
+      if (!controls || !titlebar) return false;
+      if (controls.parentElement !== titlebar) titlebar.appendChild(controls);
+      return true;
+    };
+
+    if (splashCovering) {
+      if (controlsEnabledRef.current) {
+        void invokeCommand("set_window_controls_overlay_visible", {
+          visible: false,
+        }).catch(console.error);
+      }
+      return;
+    }
+
+    if (controlsEnabledRef.current) {
+      attachControls();
+      void invokeCommand("set_window_controls_overlay_visible", {
+        visible: true,
+      }).catch(console.error);
+      return;
+    }
+
+    controlsEnabledRef.current = true;
+    void callRemote("enable_window_controls")
+      .then(() => {
+        if (splashCoveringRef.current) {
+          void invokeCommand("set_window_controls_overlay_visible", {
+            visible: false,
+          }).catch(console.error);
+        }
+        if (attachControls()) return;
+        observer = new MutationObserver(() => {
+          if (attachControls()) observer?.disconnect();
+        });
+        observer.observe(document.body, { childList: true });
+        timeoutId = window.setTimeout(() => observer?.disconnect(), 3000);
+      })
+      .catch((error) => {
+        controlsEnabledRef.current = false;
+        console.error(error);
+      });
+
     return () => {
       disposed = true;
+      observer?.disconnect();
+      if (timeoutId) window.clearTimeout(timeoutId);
     };
-  }, [platform]);
+  }, [platform, splashCovering]);
 
   if (platform === "macos") {
     // macOS keeps the native traffic lights via `titleBarStyle: "Overlay"`.

@@ -921,6 +921,77 @@ html.is-splash-covering .macos-titlebar {
   will-change: opacity;
 }
 
+.startup-splash-resize-handle {
+  position: absolute;
+  z-index: 5;
+  background: transparent;
+
+  &.is-north {
+    top: 0;
+    right: 10px;
+    left: 10px;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  &.is-south {
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  &.is-east {
+    top: 10px;
+    right: 0;
+    bottom: 10px;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  &.is-west {
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  &.is-north-west,
+  &.is-north-east,
+  &.is-south-west,
+  &.is-south-east {
+    z-index: 6;
+    width: 10px;
+    height: 10px;
+  }
+
+  &.is-north-west {
+    top: 0;
+    left: 0;
+    cursor: nwse-resize;
+  }
+
+  &.is-north-east {
+    top: 0;
+    right: 0;
+    cursor: nesw-resize;
+  }
+
+  &.is-south-west {
+    bottom: 0;
+    left: 0;
+    cursor: nesw-resize;
+  }
+
+  &.is-south-east {
+    right: 0;
+    bottom: 0;
+    cursor: nwse-resize;
+  }
+}
+
 .startup-splash-brand {
   position: relative;
   z-index: 2;

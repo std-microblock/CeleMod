@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -100,6 +101,9 @@ export default function App() {
 
   const modManage = createModManageContext();
   const [splashHandoffActive, setSplashHandoffActive] = useState(false);
+  const [splashCovering, setSplashCovering] = useState(() =>
+    Boolean(modManage.splashVisible),
+  );
   const everest = createEverestContext();
   const blacklist = createBlacklistContext();
   const theme = createThemeContext();
@@ -132,6 +136,10 @@ export default function App() {
     theme,
     pageController: { setPage },
   };
+
+  useLayoutEffect(() => {
+    document.documentElement.removeAttribute("data-tauri-drag-region");
+  }, []);
 
   useEffect(() => {
     void checkUpdate().catch(console.error);
@@ -238,12 +246,16 @@ export default function App() {
     <div
       className={`app-frame${splashHandoffActive ? " is-splash-handoff" : ""}`}
     >
-      <WindowTitlebar showBrand={theme.theme === "material-you"} />
+      <WindowTitlebar
+        showBrand={theme.theme === "material-you"}
+        splashCovering={splashCovering}
+      />
       <StartupSplash
         visible={modManage.splashVisible}
         loadingSlow={modManage.loadingSlow}
         onSkipCatalog={() => void modManage.skipCatalog().catch(console.error)}
         onHandoffTargetHiddenChange={setSplashHandoffActive}
+        onCoveringChange={setSplashCovering}
       />
       {modManage.offline && (
         <div className="catalog-offline" role="status">

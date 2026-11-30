@@ -6,8 +6,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import _i18n from "../i18n";
 import celemodLogo from "../resources/Celemod.png";
+import { detectDesktopPlatform } from "../tauri/window";
 import { Collapse, prefersReducedMotion } from "./Motion";
 import {
   SPLASH_FADE_FALLBACK_DURATION_MS,
@@ -23,6 +25,30 @@ import {
 } from "./startupSplashMath";
 
 type SplashPhase = "hidden" | "spinning" | "rolling" | "fading";
+
+type SplashResizeDirection =
+  | "North"
+  | "South"
+  | "East"
+  | "West"
+  | "NorthWest"
+  | "NorthEast"
+  | "SouthWest"
+  | "SouthEast";
+
+const SPLASH_RESIZE_HANDLES: ReadonlyArray<{
+  direction: SplashResizeDirection;
+  className: string;
+}> = [
+  { direction: "North", className: "is-north" },
+  { direction: "South", className: "is-south" },
+  { direction: "East", className: "is-east" },
+  { direction: "West", className: "is-west" },
+  { direction: "NorthWest", className: "is-north-west" },
+  { direction: "NorthEast", className: "is-north-east" },
+  { direction: "SouthWest", className: "is-south-west" },
+  { direction: "SouthEast", className: "is-south-east" },
+];
 
 const DEPTH_SLICE_OFFSETS = [3, 2, 1, 0, -1, -2, -3] as const;
 
@@ -74,15 +100,21 @@ export function StartupSplash({
   loadingSlow,
   onSkipCatalog,
   onHandoffTargetHiddenChange,
+  onCoveringChange,
 }: {
   visible: boolean;
   loadingSlow: boolean;
   onSkipCatalog: () => void;
   onHandoffTargetHiddenChange: (hidden: boolean) => void;
+  onCoveringChange?: (covering: boolean) => void;
 }) {
   const [phase, setPhase] = useState<SplashPhase>(() =>
     visible ? "spinning" : "hidden",
   );
+  const [isMaximized, setIsMaximized] = useState(false);
+  const isCovering = phase === "spinning";
+  const isWindowsDesktop =
+    detectDesktopPlatform() === "windows" && "__TAURI_INTERNALS__" in window;
 
   const backdropRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -103,6 +135,8 @@ export function StartupSplash({
 
   const onHandoffChangeRef = useRef(onHandoffTargetHiddenChange);
   onHandoffChangeRef.current = onHandoffTargetHiddenChange;
+  const onCoveringChangeRef = useRef(onCoveringChange);
+  onCoveringChangeRef.current = onCoveringChange;
 
   useEffect(() => {
     return () => {
@@ -114,14 +148,48 @@ export function StartupSplash({
   // frame unpainted so the app (and the desktop behind an acrylic window)
   // cannot bleed through it instead of being blurred there.
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle(
-      "is-splash-covering",
-      phase === "spinning",
-    );
+    document.documentElement.classList.toggle("is-splash-covering", isCovering);
+    onCoveringChangeRef.current?.(isCovering);
     return () => {
       document.documentElement.classList.remove("is-splash-covering");
+      onCoveringChangeRef.current?.(false);
     };
-  }, [phase]);
+  }, [isCovering]);
+
+  useEffect(() => {
+    if (!isCovering || !isWindowsDesktop) {
+      setIsMaximized(false);
+      return;
+    }
+
+    let disposed = false;
+    const appWindow = getCurrentWindow();
+    const syncMaximized = () => {
+      void appWindow
+        .isMaximized()
+        .then((maximized) => {
+          if (!disposed) setIsMaximized(maximized);
+        })
+        .catch(() => {});
+    };
+
+    syncMaximized();
+    let unlisten: (() => void) | undefined;
+    void appWindow
+      .onResized(() => {
+        syncMaximized();
+      })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [isCovering, isWindowsDesktop]);
 
   // Synchronize external `visible` prop with internal animation phase.
   useEffect(() => {
@@ -356,8 +424,28 @@ export function StartupSplash({
   return createPortal(
     <div
       className={`startup-splash${isExiting ? " is-closing" : ""}`}
+      data-tauri-drag-region={isCovering ? "deep" : undefined}
       aria-live="polite"
     >
+      {isCovering &&
+        isWindowsDesktop &&
+        !isMaximized &&
+        SPLASH_RESIZE_HANDLES.map(({ direction, className }) => (
+          <div
+            key={direction}
+            className={`startup-splash-resize-handle ${className}`}
+            data-tauri-drag-region="false"
+            aria-hidden="true"
+            onMouseDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+              void getCurrentWindow()
+                .startResizeDragging(direction)
+                .catch(console.error);
+            }}
+          />
+        ))}
       <div
         className="startup-splash-backdrop"
         ref={backdropRef}
@@ -415,6 +503,7 @@ export function StartupSplash({
             <button
               type="button"
               className="startup-splash-skip"
+              data-tauri-drag-region="false"
               onClick={onSkipCatalog}
             >
               {_i18n.t("跳过下载，离线继续")}

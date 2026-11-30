@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import * as sass from "sass";
+
+const readRepoFile = (relativePath) =>
+  readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
+
+test("index.html enables deep window dragging before React mounts", () => {
+  const html = readRepoFile("../index.html");
+  assert.match(html, /<html\b[^>]*data-tauri-drag-region="deep"/);
+});
+
+test("StartupSplash styles expose all eight edge and corner resize handles", () => {
+  const { css } = sass.compile(
+    fileURLToPath(new URL("../src/index.scss", import.meta.url)),
+    { logger: sass.Logger.silent },
+  );
+
+  const expectedCursors = [
+    [".startup-splash-resize-handle.is-north", "ns-resize"],
+    [".startup-splash-resize-handle.is-south", "ns-resize"],
+    [".startup-splash-resize-handle.is-east", "ew-resize"],
+    [".startup-splash-resize-handle.is-west", "ew-resize"],
+    [".startup-splash-resize-handle.is-north-west", "nwse-resize"],
+    [".startup-splash-resize-handle.is-north-east", "nesw-resize"],
+    [".startup-splash-resize-handle.is-south-west", "nesw-resize"],
+    [".startup-splash-resize-handle.is-south-east", "nwse-resize"],
+  ];
+
+  for (const [selector, cursor] of expectedCursors) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = css.match(new RegExp(`^${escaped}\\s*\\{([^}]+)\\}`, "m"));
+    assert.ok(match, `compiled CSS must include ${selector}`);
+    assert.match(match[1], new RegExp(`cursor:\\s*${cursor}`));
+  }
+});
+
+test("Tauri default capabilities permit both dragging and resize-dragging", () => {
+  const capabilities = JSON.parse(
+    readRepoFile("../../../src-tauri/capabilities/default.json"),
+  );
+  assert.ok(
+    capabilities.permissions.includes("core:window:allow-start-dragging"),
+    "default capabilities must include core:window:allow-start-dragging",
+  );
+  assert.ok(
+    capabilities.permissions.includes(
+      "core:window:allow-start-resize-dragging",
+    ),
+    "default capabilities must include core:window:allow-start-resize-dragging",
+  );
+});
