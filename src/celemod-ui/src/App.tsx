@@ -41,7 +41,12 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import celemodLogo from "./resources/Celemod.png";
 import { MobileNavigation } from "./components/MobileNavigation";
 import { StartupSplash } from "./components/StartupSplash";
-import { detectDesktopPlatform } from "./tauri/window";
+import { invokeCommand } from "./tauri/commands";
+import {
+  detectDesktopPlatform,
+  resolveWebviewBackgroundColor,
+  revealMainWindowOnce,
+} from "./tauri/window";
 
 const pages = {
   Search: memo(Search),
@@ -138,8 +143,36 @@ export default function App() {
   };
 
   useLayoutEffect(() => {
+    document.documentElement.classList.remove("is-booting");
     document.documentElement.removeAttribute("data-tauri-drag-region");
   }, []);
+
+  const initialWebviewBgRef = useRef(
+    resolveWebviewBackgroundColor(theme.theme, {
+      splashCovering,
+      enableAcrylic: theme.enableAcrylic,
+    }),
+  );
+
+  useEffect(() => {
+    revealMainWindowOnce(initialWebviewBgRef.current, celemodLogo);
+  }, []);
+
+  useEffect(() => {
+    if (
+      detectDesktopPlatform() !== "windows" ||
+      !("__TAURI_INTERNALS__" in window)
+    ) {
+      return;
+    }
+    const color = resolveWebviewBackgroundColor(theme.theme, {
+      splashCovering,
+      enableAcrylic: theme.enableAcrylic,
+    });
+    void invokeCommand("set_webview_background_color", { color }).catch(
+      console.error,
+    );
+  }, [splashCovering, theme.enableAcrylic, theme.theme]);
 
   useEffect(() => {
     void checkUpdate().catch(console.error);

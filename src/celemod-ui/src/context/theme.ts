@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useAppStore, useEnableAcrylic } from "../states";
 import { invokeCommand } from "../tauri/commands";
 import { detectDesktopPlatform } from "../tauri/window";
@@ -14,7 +14,7 @@ export const createThemeContext = () => {
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const definition = getTheme(theme);
     root.setAttribute("data-theme", definition.id);
@@ -39,11 +39,13 @@ export const createThemeContext = () => {
     }
   }, [theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (enableAcrylic)
       document.documentElement.setAttribute("window-blurbehind", "enabled");
     else document.body.parentElement?.removeAttribute("window-blurbehind");
+  }, [enableAcrylic]);
 
+  useEffect(() => {
     const platform = detectDesktopPlatform();
     if (platform !== "linux") {
       void invokeCommand("set_window_vibrancy", {

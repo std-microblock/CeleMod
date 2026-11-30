@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-tauri-drag-region="deep">
+<html lang="en" class="is-booting" data-tauri-drag-region="deep">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -7,10 +7,73 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <title>CeleMod</title>
+    <script src="./startup-boot.js"></script>
+    <style>
+      html.is-booting,
+      html.is-booting body,
+      html.is-booting #root {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #131313;
+      }
+
+      html.is-booting[data-theme="fluent"],
+      html.is-booting[data-theme="fluent"] body,
+      html.is-booting[data-theme="fluent"] #root {
+        background: #202020;
+      }
+
+      html.is-booting[data-theme="material-you"],
+      html.is-booting[data-theme="material-you"] body,
+      html.is-booting[data-theme="material-you"] #root {
+        background: #141218;
+      }
+
+      html.is-booting .boot-splash {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+      }
+
+      html.is-booting .boot-splash-spinner {
+        width: 28px;
+        height: 28px;
+        border: 2.5px solid rgba(255, 255, 255, 0.14);
+        border-top-color: #a77fdb;
+        border-radius: 50%;
+        animation: boot-splash-spin 700ms linear infinite;
+      }
+
+      html.is-booting[data-theme="fluent"] .boot-splash-spinner {
+        border-top-color: #60cdff;
+      }
+
+      html.is-booting[data-theme="material-you"] .boot-splash-spinner {
+        border-top-color: #d0bcff;
+      }
+
+      @keyframes boot-splash-spin {
+        from {
+          transform: rotate(0deg);
+        }
+
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
     <div class="dummy"></div>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash" aria-hidden="true">
+        <span class="boot-splash-spinner"></span>
+      </div>
+    </div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

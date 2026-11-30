@@ -33,6 +33,8 @@ use ureq::DownloadCallbackInfo;
 static TEST_MODE: AtomicBool = AtomicBool::new(false);
 static MIAONET_OAUTH_ACTIVE: AtomicBool = AtomicBool::new(false);
 static MIAONET_AUTHORIZATION_REVISION: AtomicU64 = AtomicU64::new(0);
+#[cfg(desktop)]
+static MAIN_WINDOW_SHOWN: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
 static WINDOWS_ACRYLIC_ENABLED: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
@@ -109,12 +111,30 @@ fn take_pending_deep_links() -> Vec<String> {
 }
 
 #[cfg(desktop)]
+fn reveal_main_window(window: &tauri::WebviewWindow) {
+    if MAIN_WINDOW_SHOWN.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+#[cfg(desktop)]
 fn focus_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        MAIN_WINDOW_SHOWN.store(true, Ordering::Release);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+#[cfg(target_os = "windows")]
+fn apply_windows_webview_background_color(window: &tauri::WebviewWindow, color: [u8; 4]) {
+    let webview: &tauri::Webview = window.as_ref();
+    let _ = webview.set_background_color(Some(tauri::window::Color(
+        color[0], color[1], color[2], color[3],
+    )));
 }
 
 type IpcEvent = serde_json::Value;
@@ -6037,6 +6057,42 @@ fn enable_window_controls(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn show_main_window(
+    window: tauri::WebviewWindow,
+    background_color: Option<[u8; 4]>,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    if let Some(color) = background_color {
+        apply_windows_webview_background_color(&window, color);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = background_color;
+
+    #[cfg(desktop)]
+    reveal_main_window(&window);
+
+    #[cfg(not(desktop))]
+    let _ = window;
+
+    Ok(())
+}
+
+#[tauri::command]
+fn set_webview_background_color(
+    window: tauri::WebviewWindow,
+    color: [u8; 4],
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    apply_windows_webview_background_color(&window, color);
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, color);
+
+    Ok(())
+}
+
+#[tauri::command]
 fn set_window_controls_overlay_visible(
     window: tauri::WebviewWindow,
     visible: bool,
@@ -7782,31 +7838,33 @@ pub fn run() {
         env!("VERSION"),
         env!("GIT_HASH")
     ));
-    let startup_game_paths = if is_test_mode() {
-        vec![get_test_game_path()]
-    } else {
-        get_celestes()
-            .iter()
-            .filter_map(|game| game.path.as_ref())
-            .map(|path| normalize_game_path_buf(path))
-            .collect()
-    };
-    for game_path in startup_game_paths {
-        match cleanup_game_mod_download_temp_files(&game_path) {
-            Ok(removed) if removed > 0 => {
-                crate::logging::info(format_args!(
-                    "Removed {removed} stale Mod download temporary file(s)"
-                ));
-            }
-            Ok(_) => {}
-            Err(error) => {
-                crate::logging::error(format_args!(
-                    "Failed to clean stale Mod downloads in {}: {error:#}",
-                    game_path.display()
-                ));
+    std::thread::spawn(|| {
+        let startup_game_paths = if is_test_mode() {
+            vec![get_test_game_path()]
+        } else {
+            get_celestes()
+                .iter()
+                .filter_map(|game| game.path.as_ref())
+                .map(|path| normalize_game_path_buf(path))
+                .collect()
+        };
+        for game_path in startup_game_paths {
+            match cleanup_game_mod_download_temp_files(&game_path) {
+                Ok(removed) if removed > 0 => {
+                    crate::logging::info(format_args!(
+                        "Removed {removed} stale Mod download temporary file(s)"
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    crate::logging::error(format_args!(
+                        "Failed to clean stale Mod downloads in {}: {error:#}",
+                        game_path.display()
+                    ));
+                }
             }
         }
-    }
+    });
     let mut builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     {
@@ -7859,8 +7917,22 @@ pub fn run() {
                         "main webview window was not created",
                     )
                 })?;
+                apply_windows_webview_background_color(&window, [19, 19, 19, 255]);
                 install_windows_move_resize_acrylic_workaround(&window)
                     .map_err(std::io::Error::other)?;
+            }
+
+            #[cfg(desktop)]
+            {
+                let fallback_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(2500));
+                    if !MAIN_WINDOW_SHOWN.load(Ordering::Acquire)
+                        && let Some(window) = fallback_handle.get_webview_window("main")
+                    {
+                        reveal_main_window(&window);
+                    }
+                });
             }
 
             Ok(())
@@ -7926,6 +7998,8 @@ pub fn run() {
             celemod_version,
             celemod_hash,
             enable_window_controls,
+            show_main_window,
+            set_webview_background_color,
             set_window_controls_overlay_visible,
             do_self_update,
             start_game_directly,

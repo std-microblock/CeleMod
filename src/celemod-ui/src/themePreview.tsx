@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { THEME_REGISTRY, type ThemeId } from "./themes/registry";
 import { installMaterialYouInteractions } from "./styles/themes/material-you";
 import { mountFluentInteractions } from "./styles/themes/fluent/runtime";
+import { revealMainWindowOnce } from "./tauri/window";
 import "./themePreview.scss";
 
 const applyTheme = (id: ThemeId) => {
@@ -23,7 +24,9 @@ const sampleRows = [
 export function ThemePreview() {
   const [theme, setTheme] = useState<ThemeId>("vanilla");
   useEffect(() => {
+    document.documentElement.classList.remove("is-booting");
     document.documentElement.removeAttribute("data-tauri-drag-region");
+    revealMainWindowOnce([19, 19, 19, 255]);
   }, []);
 
   useEffect(() => {
