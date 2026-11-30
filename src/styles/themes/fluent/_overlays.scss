@@ -83,7 +83,7 @@ html[data-theme="fluent"] .blocking-mask {
 }
 
 html[data-theme="fluent"] .drop-install-overlay {
-  border-color: rgba(96, 205, 255, 0.55);
+  border-color: color-mix(in srgb, var(--fluent-accent) 55%, transparent);
   border-radius: var(--fluent-radius-overlay);
   background: rgba(32, 32, 32, 0.84);
   backdrop-filter: blur(24px);

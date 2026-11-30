@@ -1,7 +1,17 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useAppStore, useEnableAcrylic } from "../states";
 import { detectDesktopPlatform } from "../tauri/window";
 import { getTheme, THEME_REGISTRY, type ThemeId } from "../themes/registry";
+import {
+  applyAccentTokensToRoot,
+  deriveAccentTokens,
+  loadCachedSystemAccentColor,
+  normalizeHexColor,
+  probeCssSystemAccentColor,
+  resolveSeedAccentColor,
+  saveCachedSystemAccentColor,
+  type AccentColorMode,
+} from "../themes/accent";
 import { mountFluentInteractions } from "../styles/themes/fluent/runtime";
 import { installMaterialYouInteractions } from "../styles/themes/material-you";
 import { rpc } from "../rpc";
@@ -13,6 +23,55 @@ export const createThemeContext = () => {
   const { enableAcrylic, setEnableAcrylic } = useEnableAcrylic();
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const accentColorMode = useAppStore((state) => state.accentColorMode);
+  const setAccentColorMode = useAppStore((state) => state.setAccentColorMode);
+  const customAccentColor = useAppStore((state) => state.customAccentColor);
+  const setCustomAccentColor = useAppStore(
+    (state) => state.setCustomAccentColor,
+  );
+  const [systemAccentColor, setSystemAccentColor] = useState<string | null>(
+    () => loadCachedSystemAccentColor(),
+  );
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    const applySystemColor = (raw: string | null | undefined) => {
+      const normalized =
+        normalizeHexColor(raw) ?? probeCssSystemAccentColor() ?? null;
+      if (disposed) return;
+      saveCachedSystemAccentColor(normalized);
+      setSystemAccentColor(normalized);
+    };
+
+    void rpc
+      .invoke("get_system_accent_color")
+      .then((color) => applySystemColor(color))
+      .catch(() => applySystemColor(null));
+
+    void rpc
+      .listen("celemod://system-accent-changed", (color) => {
+        applySystemColor(color);
+      })
+      .then((dispose) => {
+        if (disposed) dispose();
+        else unlisten = dispose;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const resolvedAccentColor = resolveSeedAccentColor(
+    theme,
+    accentColorMode,
+    customAccentColor,
+    systemAccentColor,
+  );
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -20,13 +79,21 @@ export const createThemeContext = () => {
     root.setAttribute("data-theme", definition.id);
     root.style.setProperty("--theme-id", definition.id);
     root.style.setProperty("--theme-features", definition.features.join(" "));
-    // Expose registry metadata under --theme-* without writing inline
-    // semantic tokens (--bg, --color-*, --radius-*, --shadow-*) onto <html>,
-    // which would override the CSS cascade in html[data-theme="..."] sheets.
+    // Expose registry metadata under --theme-* without overriding non-accent
+    // surface/radius/shadow semantic tokens defined in html[data-theme="..."].
     for (const [name, value] of Object.entries(definition.variables)) {
       root.style.setProperty(`--theme-${name}`, value);
     }
-  }, [theme]);
+
+    const accentTokens = deriveAccentTokens(theme, resolvedAccentColor, {
+      source: accentColorMode,
+    });
+    applyAccentTokensToRoot(root, accentTokens);
+    root.style.setProperty(
+      "--theme-primary",
+      accentTokens["--color-primary"] ?? resolvedAccentColor,
+    );
+  }, [theme, accentColorMode, resolvedAccentColor]);
 
   useEffect(() => {
     switch (theme) {
@@ -48,9 +115,11 @@ export const createThemeContext = () => {
   useEffect(() => {
     const platform = detectDesktopPlatform();
     if (platform !== "linux") {
-      void rpc.invoke("set_window_vibrancy", {
-        enabled: enableAcrylic,
-      }).catch(console.error);
+      void rpc
+        .invoke("set_window_vibrancy", {
+          enabled: enableAcrylic,
+        })
+        .catch(console.error);
     }
   }, [enableAcrylic]);
 
@@ -61,5 +130,14 @@ export const createThemeContext = () => {
     setTheme: (value: ThemeId) => setTheme(value),
     themes: THEME_REGISTRY,
     themeDefinition: getTheme(theme),
+    accentColorMode,
+    setAccentColorMode: (value: AccentColorMode) => setAccentColorMode(value),
+    customAccentColor,
+    setCustomAccentColor: (value: string) => {
+      const normalized = normalizeHexColor(value);
+      if (normalized) setCustomAccentColor(normalized);
+    },
+    systemAccentColor,
+    resolvedAccentColor,
   };
 };

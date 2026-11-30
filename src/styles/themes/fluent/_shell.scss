@@ -20,7 +20,7 @@ html[data-theme="fluent"] .app-frame::before {
     linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 42%),
     radial-gradient(
       70% 80% at 82% 8%,
-      rgba(96, 205, 255, 0.08),
+      color-mix(in srgb, var(--fluent-accent) 8%, transparent),
       transparent 70%
     );
 }
@@ -131,7 +131,7 @@ html[data-theme="fluent"] .sidebar .navBtn {
     width: 3px;
     border-radius: 2px;
     background: var(--fluent-accent);
-    box-shadow: 0 0 8px rgba(96, 205, 255, 0.42);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--fluent-accent) 42%, transparent);
     transform: scaleY(0);
     opacity: 0;
     transition:
@@ -232,5 +232,5 @@ html[data-theme="fluent"][data-fluent-keyboard="true"] :focus-visible {
   outline-offset: 2px;
   box-shadow:
     0 0 0 1px var(--fluent-bg),
-    0 0 0 4px rgba(96, 205, 255, 0.24);
+    0 0 0 4px color-mix(in srgb, var(--fluent-accent) 24%, transparent);
 }

@@ -537,5 +537,20 @@
   "返回": "Zurück",
   "游戏本体": "Hauptspiel",
   "更新 Everest": "Everest aktualisieren",
-  "由 {name} 替代": "Abgedeckt durch {name}"
+  "由 {name} 替代": "Abgedeckt durch {name}",
+  "主题色": "Akzentfarbe",
+  "跟随系统": "System",
+  "正在跟随系统主题色 ({color})": "System-Akzentfarbe aktiv ({color})",
+  "默认跟随系统主题色，系统未提供时使用主题默认色": "Folgt standardmäßig der System-Akzentfarbe, sonst der Theme-Standardfarbe",
+  "已启用自定义主题色 ({color})": "Benutzerdefinierte Akzentfarbe aktiv ({color})",
+  "选择自定义颜色": "Benutzerdefinierte Farbe wählen",
+  "十六进制颜色值": "Hex-Farbwert",
+  "紫罗兰": "Lavendel",
+  "天蓝": "Himmelblau",
+  "草莓红": "Erdbeere",
+  "翡翠绿": "Smaragd",
+  "琥珀金": "Bernstein",
+  "钴蓝": "Kobalt",
+  "樱花粉": "Kirschblüte",
+  "珊瑚橘": "Koralle"
 }

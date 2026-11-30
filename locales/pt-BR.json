@@ -636,5 +636,20 @@
   "最新": "Mais recente",
   "游戏本体": "Jogo base",
   "更新 Everest": "Atualizar Everest",
-  "由 {name} 替代": "Substituído por {name}"
+  "由 {name} 替代": "Substituído por {name}",
+  "主题色": "Cor de destaque",
+  "跟随系统": "Sistema",
+  "正在跟随系统主题色 ({color})": "Seguindo a cor de destaque do sistema ({color})",
+  "默认跟随系统主题色，系统未提供时使用主题默认色": "Segue a cor de destaque do sistema por padrão, usando a padrão do tema como alternativa",
+  "已启用自定义主题色 ({color})": "Usando cor de destaque personalizada ({color})",
+  "选择自定义颜色": "Escolher cor personalizada",
+  "十六进制颜色值": "Valor de cor hexadecimal",
+  "紫罗兰": "Lavanda",
+  "天蓝": "Azul-celeste",
+  "草莓红": "Morango",
+  "翡翠绿": "Esmeralda",
+  "琥珀金": "Âmbar",
+  "钴蓝": "Cobalto",
+  "樱花粉": "Flor de cerejeira",
+  "珊瑚橘": "Coral"
 }

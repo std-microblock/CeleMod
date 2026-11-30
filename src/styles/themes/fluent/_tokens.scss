@@ -90,8 +90,8 @@ html[data-theme="fluent"] {
   --color-on-primary: var(--fluent-accent-fg);
   --color-primary-hover: var(--fluent-accent-hover);
   --color-primary-active: var(--fluent-accent-pressed);
-  --color-primary-soft: rgba(96, 205, 255, 0.14);
-  --color-primary-border: rgba(96, 205, 255, 0.45);
+  --color-primary-soft: color-mix(in srgb, var(--fluent-accent) 14%, transparent);
+  --color-primary-border: color-mix(in srgb, var(--fluent-accent) 45%, transparent);
   --color-primary-text: var(--fluent-accent);
 
   --color-success: var(--fluent-success);
@@ -140,12 +140,12 @@ html[data-theme="fluent"] {
   background:
     radial-gradient(
       110% 92% at 6% 0%,
-      rgba(73, 88, 122, 0.24),
+      var(--fluent-ambient-glow-1, rgba(73, 88, 122, 0.24)),
       transparent 61%
     ),
     radial-gradient(
       105% 110% at 100% 100%,
-      rgba(22, 104, 132, 0.18),
+      var(--fluent-ambient-glow-2, rgba(22, 104, 132, 0.18)),
       transparent 68%
     ),
     var(--fluent-bg);

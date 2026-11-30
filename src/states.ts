@@ -10,6 +10,12 @@ import {
   THEME_REGISTRY,
   type ThemeId,
 } from "./themes/registry";
+import {
+  DEFAULT_ACCENT_COLOR_MODE,
+  DEFAULT_CUSTOM_ACCENT_COLOR,
+  normalizeHexColor,
+  type AccentColorMode,
+} from "./themes/accent";
 import { rpc } from "./rpc";
 
 export interface BackendDep {
@@ -91,6 +97,10 @@ const normalizeTheme = (value: unknown): ThemeId =>
   THEME_REGISTRY.some((theme) => theme.id === value)
     ? (value as ThemeId)
     : DEFAULT_THEME_ID;
+const normalizeAccentColorMode = (value: unknown): AccentColorMode =>
+  value === "custom" || value === "system" ? value : DEFAULT_ACCENT_COLOR_MODE;
+const normalizeCustomAccentColor = (value: unknown): string =>
+  normalizeHexColor(value) ?? DEFAULT_CUSTOM_ACCENT_COLOR;
 
 interface AppState {
   currentProfileName: string;
@@ -138,6 +148,8 @@ interface AppState {
   manageFontScale: FontScale;
   keyBindingsFontScale: FontScale;
   theme: ThemeId;
+  accentColorMode: AccentColorMode;
+  customAccentColor: string;
   modPageSource: ModPageSource;
   page: string;
   setCurrentProfileName: (value: string) => void;
@@ -181,6 +193,8 @@ interface AppState {
   setManageFontScale: (value: FontScale) => void;
   setKeyBindingsFontScale: (value: FontScale) => void;
   setTheme: (value: ThemeId) => void;
+  setAccentColorMode: (value: AccentColorMode) => void;
+  setCustomAccentColor: (value: string) => void;
   setModPageSource: (value: ModPageSource) => void;
   setPage: (value: string) => void;
 }
@@ -236,6 +250,8 @@ const setters = {
   setManageFontScale: "manageFontScale",
   setKeyBindingsFontScale: "keyBindingsFontScale",
   setTheme: "theme",
+  setAccentColorMode: "accentColorMode",
+  setCustomAccentColor: "customAccentColor",
   setModPageSource: "modPageSource",
   setPage: "page",
 } as const;
@@ -295,6 +311,8 @@ export const useAppStore = create<AppState>()(
         manageFontScale: 100,
         keyBindingsFontScale: 100,
         theme: DEFAULT_THEME_ID,
+        accentColorMode: DEFAULT_ACCENT_COLOR_MODE,
+        customAccentColor: DEFAULT_CUSTOM_ACCENT_COLOR,
         modPageSource: "wegfan",
         page: "Home",
         ...actions,
@@ -381,6 +399,10 @@ export const useAppStore = create<AppState>()(
             persisted.keyBindingsFontScale,
           ),
           theme: normalizeTheme(persisted.theme),
+          accentColorMode: normalizeAccentColorMode(persisted.accentColorMode),
+          customAccentColor: normalizeCustomAccentColor(
+            persisted.customAccentColor,
+          ),
           orphanActionTypes: normalizeModTypes(
             persisted.orphanActionTypes ??
               obsoleteAutoDisableTypes ??
@@ -436,6 +458,8 @@ export const useAppStore = create<AppState>()(
         manageFontScale,
         keyBindingsFontScale,
         theme,
+        accentColorMode,
+        customAccentColor,
         modPageSource,
         currentLang,
       }) => ({
@@ -470,6 +494,8 @@ export const useAppStore = create<AppState>()(
         manageFontScale,
         keyBindingsFontScale,
         theme,
+        accentColorMode,
+        customAccentColor,
         modPageSource,
         currentLang,
       }),

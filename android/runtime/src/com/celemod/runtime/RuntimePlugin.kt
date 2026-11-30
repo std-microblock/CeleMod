@@ -97,6 +97,15 @@ class RuntimePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(result)
     }
 
+    @Command fun systemAccentColor(invoke: Invoke) {
+        val result = JSObject()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val color = activity.resources.getColor(android.R.color.system_accent1_200, activity.theme)
+            result.put("color", String.format("#%06x", color and 0xFFFFFF))
+        }
+        invoke.resolve(result)
+    }
+
     @Command fun configure(invoke: Invoke) {
         try {
             val args = invoke.getArgs()

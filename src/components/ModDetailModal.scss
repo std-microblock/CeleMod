@@ -2511,8 +2511,8 @@ html[data-theme="fluent"] {
     --detail-fg-subtle: var(--fluent-text-tertiary, #a6a6a6);
     --detail-accent: var(--fluent-accent, #60cdff);
     --detail-accent-fg: var(--fluent-accent-fg, #082630);
-    --detail-accent-soft: rgba(96, 205, 255, 0.14);
-    --detail-accent-border: rgba(96, 205, 255, 0.45);
+    --detail-accent-soft: color-mix(in srgb, var(--fluent-accent, #60cdff) 14%, transparent);
+    --detail-accent-border: color-mix(in srgb, var(--fluent-accent, #60cdff) 45%, transparent);
     --detail-shadow: var(--fluent-shadow-dialog);
     background: var(--fluent-acrylic-strong, #292929);
     backdrop-filter: blur(28px) saturate(135%);

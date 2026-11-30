@@ -137,12 +137,12 @@ html[data-theme="material-you"] {
   background-image:
     radial-gradient(
       900px 500px at 100% -10%,
-      rgb(103 80 164 / 20%),
+      var(--md-glow-primary, rgb(103 80 164 / 20%)),
       transparent 72%
     ),
     radial-gradient(
       700px 460px at -10% 100%,
-      rgb(239 184 200 / 9%),
+      var(--md-glow-tertiary, rgb(239 184 200 / 9%)),
       transparent 72%
     );
 }
@@ -283,6 +283,7 @@ html[data-theme="material-you"] body {
   }
 
   html[data-theme="material-you"] input[type="checkbox"] {
+    position: relative;
     width: 18px;
     height: 18px;
     min-width: 18px;
@@ -291,14 +292,27 @@ html[data-theme="material-you"] body {
     border: 2px solid var(--md-outline);
     border-radius: var(--md-shape-xs);
     background-color: transparent;
-    background-size: 11px 9px;
     opacity: 1;
   }
 
   html[data-theme="material-you"] input[type="checkbox"]:checked {
     border-color: var(--md-primary);
     background-color: var(--md-primary);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3 3 7-7' fill='none' stroke='%23381e72' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-image: none;
+  }
+
+  html[data-theme="material-you"] input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 11px;
+    height: 9px;
+    background-color: var(--md-on-primary);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3 3 7-7' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3 3 7-7' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
 
   html[data-theme="material-you"] input[type="range"] {
@@ -833,12 +847,12 @@ html[data-theme="material-you"] .startup-splash-backdrop {
   background-image:
     radial-gradient(
       900px 500px at 100% -10%,
-      rgb(103 80 164 / 20%),
+      var(--md-glow-primary, rgb(103 80 164 / 20%)),
       transparent 72%
     ),
     radial-gradient(
       700px 460px at -10% 100%,
-      rgb(239 184 200 / 9%),
+      var(--md-glow-tertiary, rgb(239 184 200 / 9%)),
       transparent 72%
     );
 }

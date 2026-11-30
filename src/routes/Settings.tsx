@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icon";
 import { Collapse } from "../components/Motion";
 import { ThemePicker } from "../components/ThemePicker";
+import { AccentColorPicker } from "../components/AccentColorPicker";
+import { useGlobalContext } from "../App";
 import { useEnableAcrylic } from "../context/theme";
 import {
   FontScale,
@@ -166,6 +168,7 @@ const FontScaleSwitch = ({
 
 export const Settings = () => {
   const i18n = useI18N();
+  const { theme: themeCtx } = useGlobalContext();
   const { enableAcrylic, setEnableAcrylic } = useEnableAcrylic();
   const [mirror, setMirror] = useMirror();
   const [useMultiThread, setUseMultiThread] = useUseMultiThread();
@@ -569,6 +572,14 @@ export const Settings = () => {
               </div>
               <ThemePicker value={theme} onChange={setTheme} />
             </div>
+            <AccentColorPicker
+              mode={themeCtx.accentColorMode}
+              onModeChange={themeCtx.setAccentColorMode}
+              customColor={themeCtx.customAccentColor}
+              onCustomColorChange={themeCtx.setCustomAccentColor}
+              systemColor={themeCtx.systemAccentColor}
+              resolvedColor={themeCtx.resolvedAccentColor}
+            />
             <SettingToggle
               title={_i18n.t("启用亚克力效果")}
               description={_i18n.t("使用系统窗口模糊和半透明背景")}

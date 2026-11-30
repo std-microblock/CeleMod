@@ -39,7 +39,7 @@ html[data-theme="fluent"] .theme-option {
 
   &.selected {
     border-color: var(--fluent-accent);
-    background: rgba(96, 205, 255, 0.09);
+    background: color-mix(in srgb, var(--fluent-accent) 9%, transparent);
     box-shadow: inset 0 0 0 1px var(--fluent-accent);
 
     .theme-option-check {
@@ -83,7 +83,7 @@ html[data-theme="fluent"] .home-page {
 
     &.selected {
       border-color: color-mix(in srgb, var(--fluent-accent) 55%, transparent);
-      background: rgba(96, 205, 255, 0.09);
+      background: color-mix(in srgb, var(--fluent-accent) 9%, transparent);
     }
   }
 }

@@ -537,5 +537,20 @@
   "返回": "Retour",
   "游戏本体": "Jeu de base",
   "更新 Everest": "Mettre à jour Everest",
-  "由 {name} 替代": "Remplacé par {name}"
+  "由 {name} 替代": "Remplacé par {name}",
+  "主题色": "Couleur d'accentuation",
+  "跟随系统": "Système",
+  "正在跟随系统主题色 ({color})": "Suit la couleur d'accentuation du système ({color})",
+  "默认跟随系统主题色，系统未提供时使用主题默认色": "Suit par défaut la couleur d'accentuation du système, sinon celle du thème",
+  "已启用自定义主题色 ({color})": "Couleur d'accentuation personnalisée ({color})",
+  "选择自定义颜色": "Choisir une couleur personnalisée",
+  "十六进制颜色值": "Code couleur hexadécimal",
+  "紫罗兰": "Lavande",
+  "天蓝": "Bleu ciel",
+  "草莓红": "Fraise",
+  "翡翠绿": "Émeraude",
+  "琥珀金": "Ambre",
+  "钴蓝": "Cobalt",
+  "樱花粉": "Fleur de cerisier",
+  "珊瑚橘": "Corail"
 }

@@ -754,5 +754,20 @@
   "同名重复文件": "Duplicate Mod Files",
   "游戏本体": "Base game",
   "更新 Everest": "Update Everest",
-  "由 {name} 替代": "Covered by {name}"
+  "由 {name} 替代": "Covered by {name}",
+  "主题色": "Accent color",
+  "跟随系统": "System",
+  "正在跟随系统主题色 ({color})": "Following system accent color ({color})",
+  "默认跟随系统主题色，系统未提供时使用主题默认色": "Follows the system accent color by default, falling back to the theme default",
+  "已启用自定义主题色 ({color})": "Using custom accent color ({color})",
+  "选择自定义颜色": "Choose custom color",
+  "十六进制颜色值": "Hex color value",
+  "紫罗兰": "Lavender",
+  "天蓝": "Sky Blue",
+  "草莓红": "Strawberry",
+  "翡翠绿": "Emerald",
+  "琥珀金": "Amber",
+  "钴蓝": "Cobalt",
+  "樱花粉": "Blossom",
+  "珊瑚橘": "Coral"
 }

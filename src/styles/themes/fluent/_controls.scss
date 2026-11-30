@@ -61,7 +61,7 @@
     color: var(--fluent-accent-fg);
     border-color: transparent;
     background: var(--fluent-accent);
-    box-shadow: 0 2px 8px rgba(96, 205, 255, 0.2);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--fluent-accent) 22%, transparent);
   }
 
   html[data-theme="fluent"] button.primary:hover:not(:disabled) {

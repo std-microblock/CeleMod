@@ -6231,6 +6231,297 @@ async fn set_window_controls_overlay_visible(
     Ok(())
 }
 
+const SYSTEM_ACCENT_CHANGED_EVENT: &str = "celemod://system-accent-changed";
+
+#[cfg(target_os = "windows")]
+static SYSTEM_ACCENT_APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "windows")]
+fn read_windows_registry_bytes(subkey: &str, value_name: &str) -> Option<Vec<u8>> {
+    use winapi::um::winreg::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
+
+    let subkey_w: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value_w: Vec<u16> = value_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut size: u32 = 0;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_BINARY,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    };
+    if status != 0 || size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_BINARY,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr() as *mut _,
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    buf.truncate(size as usize);
+    Some(buf)
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_registry_dword(subkey: &str, value_name: &str) -> Option<u32> {
+    use winapi::um::winreg::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+
+    let subkey_w: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value_w: Vec<u16> = value_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut data: u32 = 0;
+    let mut size: u32 = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&mut data as *mut u32) as *mut _,
+            &mut size,
+        )
+    };
+    (status == 0).then_some(data)
+}
+
+#[cfg(target_os = "windows")]
+fn read_system_accent_color() -> Option<String> {
+    // Explorer\Accent\AccentPalette stores 8 RGBA shades:
+    // [Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3, Unused].
+    // Index 1 (AccentLight2) is Windows 11's dark-mode primary accent color.
+    if let Some(palette) = read_windows_registry_bytes(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+        "AccentPalette",
+    ) && palette.len() >= 16
+    {
+        let (r, g, b) = (palette[4], palette[5], palette[6]);
+        if (r, g, b) != (0, 0, 0) {
+            return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+        }
+    }
+    // DWM\AccentColor is stored in 0xAABBGGRR format.
+    if let Some(abgr) =
+        read_windows_registry_dword("Software\\Microsoft\\Windows\\DWM", "AccentColor")
+    {
+        let r = (abgr & 0xff) as u8;
+        let g = ((abgr >> 8) & 0xff) as u8;
+        let b = ((abgr >> 16) & 0xff) as u8;
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    // DWM\ColorizationColor is stored in 0xAARRGGBB format.
+    if let Some(argb) =
+        read_windows_registry_dword("Software\\Microsoft\\Windows\\DWM", "ColorizationColor")
+    {
+        let r = ((argb >> 16) & 0xff) as u8;
+        let g = ((argb >> 8) & 0xff) as u8;
+        let b = (argb & 0xff) as u8;
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn read_system_accent_color() -> Option<String> {
+    let output = std::process::Command::new("defaults")
+        .args(["read", "-g", "AppleAccentColor"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return Some("#007aff".to_string());
+    }
+    let code = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let hex = match code.as_str() {
+        "-1" => "#8e8e93",
+        "0" => "#ff3b30",
+        "1" => "#ff9500",
+        "2" => "#ffcc00",
+        "3" => "#34c759",
+        "4" => "#007aff",
+        "5" => "#af52de",
+        "6" => "#ff2d55",
+        _ => "#007aff",
+    };
+    Some(hex.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn read_system_accent_color() -> Option<String> {
+    if let Ok(output) = std::process::Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.portal.Desktop",
+            "--object-path",
+            "/org/freedesktop/portal/desktop",
+            "--method",
+            "org.freedesktop.portal.Settings.Read",
+            "org.freedesktop.appearance",
+            "accent-color",
+        ])
+        .output()
+        && output.status.success()
+    {
+        let text = String::from_utf8_lossy(&output.stdout);
+        let floats: Vec<f64> = text
+            .split(|c: char| !c.is_ascii_digit() && c != '.' && c != '-')
+            .filter_map(|token| token.parse::<f64>().ok())
+            .collect();
+        if floats.len() >= 3
+            && floats[..3]
+                .iter()
+                .all(|value| value.is_finite() && (0.0..=1.0).contains(value))
+        {
+            let r = (floats[0] * 255.0).round() as u8;
+            let g = (floats[1] * 255.0).round() as u8;
+            let b = (floats[2] * 255.0).round() as u8;
+            return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+        }
+    }
+    if let Ok(output) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "accent-color"])
+        .output()
+        && output.status.success()
+    {
+        let raw = String::from_utf8_lossy(&output.stdout);
+        let name = raw.trim().trim_matches('\'');
+        let hex = match name {
+            "blue" => Some("#3584e4"),
+            "teal" => Some("#2190a4"),
+            "green" => Some("#3a944a"),
+            "yellow" => Some("#c88800"),
+            "orange" => Some("#ed5b00"),
+            "red" => Some("#e62d42"),
+            "pink" => Some("#d56199"),
+            "purple" => Some("#9141ac"),
+            "slate" => Some("#6f8396"),
+            _ => None,
+        };
+        if let Some(hex) = hex {
+            return Some(hex.to_string());
+        }
+    }
+    if let Some(config_dir) = dirs::config_dir()
+        && let Ok(content) = fs::read_to_string(config_dir.join("kdeglobals"))
+    {
+        for line in content.lines() {
+            if let Some(rest) = line.trim().strip_prefix("AccentColor=") {
+                let parts: Vec<u8> = rest
+                    .split(',')
+                    .filter_map(|p| p.trim().parse::<u8>().ok())
+                    .collect();
+                if parts.len() >= 3 {
+                    return Some(format!("#{:02x}{:02x}{:02x}", parts[0], parts[1], parts[2]));
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "android")]
+fn read_system_accent_color() -> Option<String> {
+    crate::android::system_accent_color()
+}
+
+#[cfg(not(any(
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "android"
+)))]
+fn read_system_accent_color() -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn windows_accent_change_subclass_proc(
+    hwnd: winapi::shared::windef::HWND,
+    message: winapi::shared::minwindef::UINT,
+    wparam: winapi::shared::minwindef::WPARAM,
+    lparam: winapi::shared::minwindef::LPARAM,
+    subclass_id: winapi::shared::basetsd::UINT_PTR,
+    _ref_data: winapi::shared::basetsd::DWORD_PTR,
+) -> winapi::shared::minwindef::LRESULT {
+    use winapi::um::{
+        commctrl::{DefSubclassProc, RemoveWindowSubclass},
+        winuser::{WM_NCDESTROY, WM_SETTINGCHANGE},
+    };
+
+    const WM_DWMCOLORIZATIONCOLORCHANGED: u32 = 0x0320;
+
+    if message == WM_NCDESTROY {
+        unsafe {
+            RemoveWindowSubclass(hwnd, Some(windows_accent_change_subclass_proc), subclass_id);
+        }
+        return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    }
+
+    if (message == WM_DWMCOLORIZATIONCOLORCHANGED || message == WM_SETTINGCHANGE)
+        && let Some(app) = SYSTEM_ACCENT_APP_HANDLE.get().cloned()
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            let color = read_system_accent_color();
+            let _ = app.emit(SYSTEM_ACCENT_CHANGED_EVENT, color);
+        });
+    }
+
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+}
+
+#[cfg(target_os = "windows")]
+fn install_windows_accent_change_listener(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+) -> Result<(), String> {
+    use winapi::{shared::windef::HWND, um::commctrl::SetWindowSubclass};
+
+    const ACCENT_SUBCLASS_ID: usize = 0x4345_4C47;
+    let _ = SYSTEM_ACCENT_APP_HANDLE.set(app.clone());
+    let hwnd = window
+        .hwnd()
+        .map_err(|error| format!("failed to get the Windows window handle: {error}"))?
+        .0 as HWND;
+    let installed = unsafe {
+        SetWindowSubclass(
+            hwnd,
+            Some(windows_accent_change_subclass_proc),
+            ACCENT_SUBCLASS_ID,
+            0,
+        )
+    };
+    if installed == 0 {
+        Err("failed to install the Windows system accent change listener".into())
+    } else {
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn get_system_accent_color() -> Result<Option<String>, String> {
+    run_blocking(read_system_accent_color).await
+}
+
 #[tauri::command]
 async fn set_catalog_offline(offline: bool) {
     everest::set_catalog_offline(offline);
@@ -8118,6 +8409,11 @@ pub fn run() {
                 apply_windows_webview_background_color(&window, [19, 19, 19, 255]);
                 install_windows_move_resize_acrylic_workaround(&window)
                     .map_err(std::io::Error::other)?;
+                if let Err(error) = install_windows_accent_change_listener(app.handle(), &window) {
+                    crate::logging::warn(format_args!(
+                        "Failed to watch Windows system accent changes: {error}"
+                    ));
+                }
             }
 
             #[cfg(desktop)]
@@ -8199,6 +8495,7 @@ pub fn run() {
             show_main_window,
             set_webview_background_color,
             set_window_controls_overlay_visible,
+            get_system_accent_color,
             do_self_update,
             start_game_directly,
             check_everest_crash,
