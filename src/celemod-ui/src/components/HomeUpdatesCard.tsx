@@ -401,8 +401,13 @@ export const HomeUpdatesCard = ({
     modUpdates.length +
     (loennUpdate ? 1 : 0);
 
-  const hasAnyVisibleRow =
-    hasCelemodUpdate || showEverestRow || showModsRow || showLoennRow;
+  const visibleRowCount =
+    (hasCelemodUpdate ? 1 : 0) +
+    (showEverestRow ? 1 : 0) +
+    (showModsRow ? 1 : 0) +
+    (showLoennRow ? 1 : 0);
+
+  const hasAnyVisibleRow = visibleRowCount > 0;
 
   const hasAutoUpdatable =
     (hasEverestUpdate && everestTarget && !everestInstalling) ||
@@ -445,31 +450,27 @@ export const HomeUpdatesCard = ({
       >
         <div className="home-updates-header">
           <div className="home-updates-title-group">
-            <span className="home-updates-icon" aria-hidden="true">
-              <Icon name="download" />
-            </span>
-            <div>
-              <h2>{_i18n.t("发现可用更新")}</h2>
-              <p>
-                {chinese
-                  ? `共 ${Math.max(actionableCount, 1)} 项可更新内容`
-                  : `${Math.max(actionableCount, 1)} updates available`}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="primary home-updates-all-btn"
-            disabled={!hasAutoUpdatable && !hasCelemodUpdate}
-            onClick={updateAll}
-          >
             <Icon name="download" />
-            <span>
-              {anyBusy && !hasAutoUpdatable
-                ? _i18n.t("更新中…")
-                : _i18n.t("一键更新全部")}
+            <h2>{_i18n.t("发现可用更新")}</h2>
+            <span className="home-updates-count">
+              {Math.max(actionableCount, 1)}
             </span>
-          </button>
+          </div>
+          {visibleRowCount > 1 ? (
+            <button
+              type="button"
+              className="primary home-updates-all-btn"
+              disabled={!hasAutoUpdatable && !hasCelemodUpdate}
+              onClick={updateAll}
+            >
+              <Icon name="download" />
+              <span>
+                {anyBusy && !hasAutoUpdatable
+                  ? _i18n.t("更新中…")
+                  : _i18n.t("一键更新全部")}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         <div className="home-updates-list">
@@ -538,13 +539,6 @@ export const HomeUpdatesCard = ({
                 </span>
               </div>
               <div className="home-update-actions">
-                <button
-                  type="button"
-                  className="home-update-row-link"
-                  onClick={() => globalCtx.pageController.setPage("Manage")}
-                >
-                  {_i18n.t("管理")}
-                </button>
                 <button
                   type="button"
                   className="home-update-row-btn"

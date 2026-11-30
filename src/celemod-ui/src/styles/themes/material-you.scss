@@ -714,23 +714,36 @@ html[data-theme="material-you"] .recommend-mods-page {
 
 /* Home & Downloads M3 rounded pills */
 html[data-theme="material-you"] .home-page {
-  .home-launch-card,
-  .home-updates-card,
-  .home-active-mods {
+  .home-updates-card {
     border-radius: var(--md-shape-lg);
     background: var(--md-surface-container);
     box-shadow: var(--md-elevation-1);
   }
 
-  .home-status-strip {
+  .home-profiles-section .profile {
+    border-radius: var(--md-shape-sm);
     background: var(--md-surface-container-low);
+
+    &.selected {
+      background: color-mix(
+        in srgb,
+        var(--md-primary) 16%,
+        var(--md-surface-container)
+      );
+    }
   }
 
-  .home-language select,
+  .gameSelector .game-path-field select {
+    background-color: var(--md-surface-container-low);
+
+    &:hover {
+      background-color: var(--md-surface-container);
+    }
+  }
+
   .home-update-btn,
   .home-updates-all-btn,
   .home-update-row-btn,
-  .home-update-row-link,
   .home-missing-cta,
   .gameSelector .game-launch-primary,
   .gameSelector .game-launch-secondary,

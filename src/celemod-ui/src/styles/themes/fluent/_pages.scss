@@ -59,42 +59,32 @@ html[data-theme="fluent"] .home-page {
   width: min(920px, 100%);
   padding: 24px 32px 56px;
 
-  .home-launch-card,
-  .home-updates-card,
-  .home-active-mods {
-    border-color: var(--fluent-stroke-subtle);
-    border-radius: var(--fluent-radius-card);
-    background: var(--fluent-acrylic-base);
-    box-shadow: var(--fluent-shadow-card);
-    backdrop-filter: blur(20px) saturate(130%);
-  }
-
   .home-updates-card {
     border-color: color-mix(
       in srgb,
       var(--fluent-accent) 34%,
       var(--fluent-stroke-subtle)
     );
-  }
-
-  .home-status-strip {
-    background: rgba(0, 0, 0, 0.14);
-  }
-
-  .home-profiles-section .profile,
-  .home-shortcut {
     border-radius: var(--fluent-radius-card);
+    background: var(--fluent-acrylic-base);
+    box-shadow: var(--fluent-shadow-card);
+    backdrop-filter: blur(20px) saturate(130%);
+  }
+
+  .home-profiles-section .profile {
+    border-radius: var(--fluent-radius-control);
+    border-color: var(--fluent-stroke-control);
     background: var(--fluent-fill-subtle);
 
     &:hover {
       border-color: var(--fluent-stroke-strong);
       background: var(--fluent-fill-control-hover);
     }
-  }
 
-  .home-profiles-section .profile.selected {
-    border-color: color-mix(in srgb, var(--fluent-accent) 55%, transparent);
-    background: rgba(96, 205, 255, 0.09);
+    &.selected {
+      border-color: color-mix(in srgb, var(--fluent-accent) 55%, transparent);
+      background: rgba(96, 205, 255, 0.09);
+    }
   }
 }
 

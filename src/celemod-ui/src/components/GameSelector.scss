@@ -41,11 +41,11 @@
       margin: 0;
       padding: 10px 30px 10px 34px;
       border: 1px solid
-        color-mix(in srgb, var(--color-fg, #{theme.$fg}) 10%, transparent);
+        color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
       border-radius: var(--radius-lg, 10px);
       background-color: color-mix(
         in srgb,
-        var(--color-surface, #{theme.$bg}) 74%,
+        var(--color-surface-elevated, #{theme.$bg1}) 82%,
         transparent
       );
       color: var(--color-fg, #{theme.$fg});
@@ -69,7 +69,7 @@
         );
         background-color: color-mix(
           in srgb,
-          var(--color-surface-hover, #{theme.$bg2}) 58%,
+          var(--color-surface-hover, #{theme.$bg2}) 76%,
           transparent
         );
       }
@@ -100,11 +100,11 @@
     min-height: 40px;
     padding: 0 14px;
     border: 1px solid
-      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 10%, transparent);
+      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
     border-radius: var(--radius-lg, 10px);
     background: color-mix(
       in srgb,
-      var(--color-surface, #{theme.$bg}) 56%,
+      var(--color-surface-elevated, #{theme.$bg1}) 72%,
       transparent
     );
     color: var(--color-fg-muted, #{theme.$fg1});
@@ -205,10 +205,10 @@
   .game-launch-secondary {
     padding: 0 15px;
     border: 1px solid
-      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 10%, transparent);
+      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
     background: color-mix(
       in srgb,
-      var(--color-fg, #{theme.$fg}) 4%,
+      var(--color-surface-elevated, #{theme.$bg1}) 68%,
       transparent
     );
     color: var(--color-fg-muted, #{theme.$fg1});
