@@ -5918,11 +5918,15 @@ fn reveal_crash_report(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+async fn open_url(url: String) -> Result<(), String> {
     #[cfg(target_os = "android")]
     return crate::android::open_url(&url).map_err(|e| format!("{e:#}"));
     #[cfg(not(target_os = "android"))]
-    open::that(url).map_err(|error| error.to_string())
+    // `open::that` waits for the launcher process on Windows, so a failing
+    // launch (the shell error dialog) would otherwise block the window.
+    tauri::async_runtime::spawn_blocking(move || open::that(url).map_err(|error| error.to_string()))
+        .await
+        .map_err(|error| format!("Open worker failed: {error}"))?
 }
 
 #[tauri::command]
@@ -7855,9 +7859,20 @@ pub fn run() {
     }
     #[cfg(desktop)]
     {
+        // Remember the window geometry between launches.  Only the size,
+        // position and maximized flag are restored: visibility and
+        // decorations stay under the app's control.
+        let window_state_flags = tauri_plugin_window_state::StateFlags::SIZE
+            | tauri_plugin_window_state::StateFlags::POSITION
+            | tauri_plugin_window_state::StateFlags::MAXIMIZED;
         builder = builder
             .plugin(tauri_plugin_system_symbols::init())
-            .plugin(tauri_plugin_window_controls::init());
+            .plugin(tauri_plugin_window_controls::init())
+            .plugin(
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(window_state_flags)
+                    .build(),
+            );
     }
     #[cfg(desktop)]
     {
