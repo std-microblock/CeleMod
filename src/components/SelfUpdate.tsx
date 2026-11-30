@@ -1,6 +1,6 @@
 import _i18n from "src/i18n";
 import { createPopup } from "./Popup";
-import { callRemote, compareVersion } from "../utils";
+import { compareVersion } from "../utils";
 import "./SelfUpdate.scss";
 import { useState } from "react";
 import { detectDesktopPlatform } from "../tauri/window";
@@ -10,11 +10,12 @@ import {
   getLatestUpdateInfo,
   refreshLatestUpdateInfo,
 } from "../api/updateInfo";
+import { rpc } from "../rpc";
 
 export const checkUpdate = async (forceRefresh = false) => {
   // The desktop updater downloads executables, not APK updates.
   if (detectDesktopPlatform() === "android") return;
-  const currentVersion = (await callRemote<string>("celemod_version"))
+  const currentVersion = (await (rpc.invoke("celemod_version") as Promise<string>))
     .split("")
     .filter((v) => v === "." || !isNaN(parseInt(v)))
     .join("");
@@ -45,7 +46,7 @@ export const checkUpdate = async (forceRefresh = false) => {
               <div className="detail-text">{_i18n.t("更新详情")}</div>
               <UpdateNotes
                 onOpenLink={(url) => {
-                  void callRemote("open_url", url).catch(console.error);
+                  void rpc.invoke("open_url", { url }).catch(console.error);
                 }}
               >
                 {info.info}
@@ -73,7 +74,7 @@ export const checkUpdate = async (forceRefresh = false) => {
                         <span
                           className="download"
                           onClick={() => {
-                            callRemote("open_url", v.url);
+                            rpc.invoke("open_url", { url: v.url });
                           }}
                         >
                           {v.name} {i !== info.manual.length - 1 && "·"}
@@ -89,10 +90,7 @@ export const checkUpdate = async (forceRefresh = false) => {
                           className="download"
                           onClick={() => {
                             setUpdateProgress(-1);
-                            callRemote(
-                              "do_self_update",
-                              v.url,
-                              (state: string, data: unknown) => {
+                            rpc.stream("do_self_update", { url: v.url }, (state: string, data: unknown) => {
                                 if (
                                   state === "downloading" &&
                                   typeof data === "number"
@@ -105,8 +103,7 @@ export const checkUpdate = async (forceRefresh = false) => {
                                       : String(data),
                                   );
                                 }
-                              },
-                            );
+                              });
                           }}
                         >
                           {v.name} {i !== info.auto_download.length - 1 && "·"}

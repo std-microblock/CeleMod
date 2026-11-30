@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useAppStore, useEnableAcrylic } from "../states";
-import { invokeCommand } from "../tauri/commands";
 import { detectDesktopPlatform } from "../tauri/window";
 import { getTheme, THEME_REGISTRY, type ThemeId } from "../themes/registry";
 import { mountFluentInteractions } from "../styles/themes/fluent/runtime";
 import { installMaterialYouInteractions } from "../styles/themes/material-you";
+import { rpc } from "../rpc";
 
 export { useEnableAcrylic } from "../states";
 export { THEME_REGISTRY, getTheme };
@@ -48,7 +48,7 @@ export const createThemeContext = () => {
   useEffect(() => {
     const platform = detectDesktopPlatform();
     if (platform !== "linux") {
-      void invokeCommand("set_window_vibrancy", {
+      void rpc.invoke("set_window_vibrancy", {
         enabled: enableAcrylic,
       }).catch(console.error);
     }

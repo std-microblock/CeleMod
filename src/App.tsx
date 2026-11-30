@@ -37,16 +37,15 @@ import { Settings } from "./routes/Settings";
 import { Loenn } from "./routes/Loenn";
 import { KeyBindings } from "./routes/KeyBindings";
 import { featureVisible, useUpdateInfo } from "./api/updateInfo";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 import celemodLogo from "./resources/Celemod.png";
 import { MobileNavigation } from "./components/MobileNavigation";
 import { StartupSplash } from "./components/StartupSplash";
-import { invokeCommand } from "./tauri/commands";
 import {
   detectDesktopPlatform,
   resolveWebviewBackgroundColor,
   revealMainWindowOnce,
 } from "./tauri/window";
+import { rpc } from "./rpc";
 
 const pages = {
   Search: memo(Search),
@@ -159,17 +158,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (
-      detectDesktopPlatform() !== "windows" ||
-      !("__TAURI_INTERNALS__" in window)
-    ) {
+    if (detectDesktopPlatform() !== "windows" || rpc.kind !== "tauri") {
       return;
     }
     const color = resolveWebviewBackgroundColor(theme.theme, {
       splashCovering,
       enableAcrylic: theme.enableAcrylic,
     });
-    void invokeCommand("set_webview_background_color", { color }).catch(
+    void rpc.invoke("set_webview_background_color", { color }).catch(
       console.error,
     );
   }, [splashCovering, theme.enableAcrylic, theme.theme]);
@@ -180,15 +176,9 @@ export default function App() {
 
   useEffect(() => {
     const scale = fontScale / 100;
-    if ("__TAURI_INTERNALS__" in window) {
-      void getCurrentWebview()
-        .setZoom(scale)
-        .catch((error) => {
-          console.error("Failed to apply interface scale", error);
-        });
-      return;
-    }
-    document.documentElement.style.zoom = String(scale);
+    void rpc.window.setZoom(scale).catch((error) => {
+      console.error("Failed to apply interface scale", error);
+    });
   }, [fontScale]);
 
   useEffect(() => {

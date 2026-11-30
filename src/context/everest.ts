@@ -7,8 +7,8 @@ import {
   useCurrentEverestVersion,
   useGamePath,
 } from "../states";
-import { callRemote } from "../utils";
 import { determinateInstallProgress } from "../components/installerProgress";
+import { rpc } from "../rpc";
 
 export interface EverestInstallState {
   installingUrl: string | null;
@@ -44,15 +44,11 @@ export const useEverestCtx = () => {
 
   const ctx = {
     updateEverestVersion() {
-      callRemote(
-        "get_everest_version",
-        gamePath,
-        (ver: string, isUltra: boolean) => {
+      rpc.invoke("get_everest_version", { gamePath }).then(([version, isUltra]) => ((ver: string, isUltra: boolean) => {
           console.log("Everest version", ver, isUltra ? "Ultra" : "Official");
           setCurrentEverestVersion(ver);
           setCurrentEverestIsUltra(isUltra);
-        },
-      );
+        })(version, isUltra));
     },
     downloadAndInstallEverest(
       url: string,
@@ -68,11 +64,7 @@ export const useEverestCtx = () => {
         failedReason: null,
       });
       let applyingPostInstallFix = false;
-      callRemote(
-        "download_and_install_everest",
-        gamePath,
-        url,
-        (status: string, data: unknown) => {
+      rpc.stream("download_and_install_everest", { gamePath, url }, (status: string, data: unknown) => {
           if (
             status === "Success" &&
             postInstallFixes.length > 0 &&
@@ -94,31 +86,36 @@ export const useEverestCtx = () => {
                   failedReason: null,
                 });
                 await new Promise<void>((resolve, reject) => {
-                  callRemote(
-                    "download_and_install_crash_mod_fix",
-                    gamePath,
-                    fix.mod_name,
-                    JSON.stringify(fix.affected_versions),
-                    fix.fixed_version,
-                    fix.url,
-                    fix.sha256,
-                    (fixStatus: string, fixData: unknown) => {
-                      if (fixStatus === "Failed") {
-                        reject(new Error(String(fixData)));
-                        return;
-                      }
-                      if (fixStatus === "Success") {
-                        resolve();
-                        return;
-                      }
-                      setEverestInstallState({
-                        installingUrl: url,
-                        status: `[4/4] ${fixStatus} ${fix.mod_name} fix`,
-                        progress: typeof fixData === "number" ? fixData : null,
-                        failedReason: null,
-                      });
-                    },
-                  ).catch(reject);
+                  rpc
+                    .stream(
+                      "download_and_install_crash_mod_fix",
+                      {
+                        gamePath,
+                        modName: fix.mod_name,
+                        affectedVersions: JSON.stringify(fix.affected_versions),
+                        fixedVersion: fix.fixed_version,
+                        url: fix.url,
+                        sha256: fix.sha256,
+                      },
+                      (fixStatus: string, fixData: unknown) => {
+                        if (fixStatus === "Failed") {
+                          reject(new Error(String(fixData)));
+                          return;
+                        }
+                        if (fixStatus === "Success") {
+                          resolve();
+                          return;
+                        }
+                        setEverestInstallState({
+                          installingUrl: url,
+                          status: `[4/4] ${fixStatus} ${fix.mod_name} fix`,
+                          progress:
+                            typeof fixData === "number" ? fixData : null,
+                          failedReason: null,
+                        });
+                      },
+                    )
+                    .catch(reject);
                 });
                 try {
                   await reloadInstalledMods(gamePath);
@@ -153,8 +150,7 @@ export const useEverestCtx = () => {
             failedReason: status === "Failed" ? String(data) : null,
           });
           if (status === "Success") ctx.updateEverestVersion();
-        },
-      ).catch((error) => {
+        }).catch((error) => {
         const current = useEverestInstallState.getState().everestInstallState;
         setEverestInstallState({
           ...current,

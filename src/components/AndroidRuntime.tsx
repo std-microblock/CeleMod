@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import {
   useAutoDisableNewMods,
   useGamePath,
@@ -11,6 +10,7 @@ import { Icon } from "./Icon";
 import { SteamAccount } from "./SteamAccount";
 import { AndroidLogs } from "./AndroidLogs";
 import { selectGamePath } from "../utils";
+import { rpc } from "../rpc";
 
 type RuntimeSettings = {
   gameRoot: string;
@@ -27,7 +27,7 @@ export function AndroidRuntime() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    invoke<RuntimeSettings>("android_runtime_settings")
+    (rpc.invoke("android_runtime_settings") as Promise<RuntimeSettings>)
       .then(setSettings)
       .catch((e) => setError(String(e)));
   }, []);
@@ -37,9 +37,9 @@ export function AndroidRuntime() {
     setError("");
     try {
       setSettings(
-        await invoke<RuntimeSettings>("android_runtime_settings", {
+        await (rpc.invoke("android_runtime_settings", {
           [key]: value,
-        }),
+        }) as Promise<RuntimeSettings>),
       );
     } catch (e) {
       setError(String(e));
@@ -62,9 +62,7 @@ export function AndroidRuntime() {
     setSaving(true);
     setError("");
     try {
-      const selected = await invoke<{ path: string } | null>(
-        "android_pick_package",
-      );
+      const selected = await (rpc.invoke("android_pick_package") as Promise<{ path: string } | null>);
       if (selected)
         showLocalPackageInstaller(
           [selected.path],

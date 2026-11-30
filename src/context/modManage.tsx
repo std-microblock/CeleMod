@@ -1,5 +1,5 @@
 import _i18n from "src/i18n";
-import { callRemote, sleep } from "../utils";
+import { sleep } from "../utils";
 import {
   useGamePath,
   initGamePath,
@@ -11,6 +11,7 @@ import { createPopup, PopupContext } from "src/components/Popup";
 import { syncModsWatcher } from "../modsWatcher";
 import { waitForCatalogDownload } from "../catalogDownload";
 import { isCatalogDownloading } from "../api/modCatalog";
+import { rpc } from "../rpc";
 
 const STARTUP_LOADING_HINT_DELAY_MS = 600;
 
@@ -26,7 +27,7 @@ export const createModManageContext = () => {
   const initialLoadSettledRef = useRef(false);
 
   const skipCatalog = async () => {
-    await callRemote("set_catalog_offline", true);
+    await rpc.invoke("set_catalog_offline", { offline: true });
     setOffline(true);
   };
 
@@ -48,7 +49,7 @@ export const createModManageContext = () => {
     skipCatalog,
     retryCatalog: () => {
       setLoading(true);
-      void callRemote("set_catalog_offline", false)
+      void rpc.invoke("set_catalog_offline", { offline: false })
         .then(() => {
           setOffline(false);
           setRetry((value) => value + 1);
@@ -70,10 +71,7 @@ export const createModManageContext = () => {
     },
     checkInvalidZipMods: () => {
       if (!gamePath) return;
-      callRemote(
-        "get_invalid_zip_mod_files",
-        gamePath + "/Mods",
-        (data: string) => {
+      rpc.invoke("get_invalid_zip_mod_files", { modsFolderPath: gamePath + "/Mods" }).then((data: string) => {
           const invalidFiles = JSON.parse(data) as string[];
           if (invalidFiles.length === 0) return;
 
@@ -95,15 +93,15 @@ export const createModManageContext = () => {
                   <button onClick={hide}>{_i18n.t("暂不处理")}</button>
                   <button
                     onClick={() => {
-                      callRemote(
-                        "delete_mod_files",
-                        gamePath + "/Mods",
-                        JSON.stringify(invalidFiles),
-                        () => {
+                      void rpc
+                        .invoke("delete_mod_files", {
+                          modsFolderPath: gamePath + "/Mods",
+                          fileNames: JSON.stringify(invalidFiles),
+                        })
+                        .then(() => {
                           ctx.reloadMods();
                           hide();
-                        },
-                      );
+                        });
                     }}
                   >
                     {_i18n.t("删除这些文件")}
@@ -112,8 +110,7 @@ export const createModManageContext = () => {
               </div>
             );
           });
-        },
-      );
+        });
     },
     gamePath,
     modsPath: gamePath + "/Mods",
@@ -144,7 +141,7 @@ export const createModManageContext = () => {
     (async () => {
       if (!navigator.onLine) await skipCatalog();
       await ctx.reloadMods();
-      const isOffline = await callRemote<boolean>("is_catalog_offline");
+      const isOffline = await (rpc.invoke("is_catalog_offline") as Promise<boolean>);
       if (!cancelled) setOffline(isOffline);
       // A slow connection can still be downloading the catalog after the
       // first screen stopped waiting for it: refresh the Mod list once it

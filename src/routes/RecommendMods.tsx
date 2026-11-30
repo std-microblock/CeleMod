@@ -12,8 +12,8 @@ import {
   useInstalledMods,
 } from "../states";
 import { useDownloadStore } from "../stores/download";
-import { callRemote } from "../utils";
 import "./RecommendMods.scss";
+import { rpc } from "../rpc";
 
 type RecommendTab = "helpers" | "maps" | "skins";
 type DownloadHandler = { download?: () => void };
@@ -91,7 +91,7 @@ const resolveDownloadSource = (url: string) =>
       return;
     }
 
-    callRemote("get_mod_update", modName, (data) => {
+    rpc.invoke("get_mod_update", { name: modName }).then((data) => {
       if (!data) {
         resolve(url);
         return;

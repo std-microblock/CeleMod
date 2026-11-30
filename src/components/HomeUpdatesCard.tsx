@@ -29,8 +29,9 @@ import {
 import { selectRepresentativeInstalledMods } from "../stores/manage";
 import { useDownloadStore } from "../stores/download";
 import { detectDesktopPlatform } from "../tauri/window";
-import { callRemote, compareVersion } from "../utils";
+import { compareVersion } from "../utils";
 import { useGlobalContext } from "../App";
+import { rpc } from "../rpc";
 
 interface LoennState {
   installed: boolean;
@@ -104,7 +105,7 @@ export const HomeUpdatesCard = ({
   useEffect(() => {
     if (isAndroid) return;
     let active = true;
-    void callRemote<string>("celemod_version")
+    void (rpc.invoke("celemod_version") as Promise<string>)
       .then((ver) => {
         if (active) setAppVersion(normalizeAppVersion(ver));
       })
@@ -142,7 +143,7 @@ export const HomeUpdatesCard = ({
       return;
     }
     let active = true;
-    void callRemote("get_mod_latest_info", (data: string) => {
+    void rpc.invoke("get_mod_latest_info").then((data: string) => {
       if (!active) return;
       try {
         setLatestRaw(JSON.parse(data) as LatestModTuple[]);
@@ -161,18 +162,14 @@ export const HomeUpdatesCard = ({
       return;
     }
     let active = true;
-    void callRemote(
-      "get_mod_archive_hashes",
-      `${gamePath}/Mods`,
-      (data: string) => {
+    void rpc.invoke("get_mod_archive_hashes", { modsFolderPath: `${gamePath}/Mods` }).then((data: string) => {
         if (!active) return;
         try {
           setArchiveHashes(JSON.parse(data) as Record<string, string>);
         } catch (error) {
           console.error("Failed to parse mod hashes", error);
         }
-      },
-    ).catch(() => {});
+      }).catch(() => {});
     return () => {
       active = false;
     };
@@ -219,7 +216,7 @@ export const HomeUpdatesCard = ({
   const refreshLoennState = useCallback(() => {
     if (isAndroid) return;
     const root = loadLoennInstallRoot();
-    void callRemote<LoennState>("get_loenn_state", root)
+    void (rpc.invoke("get_loenn_state", { installRoot: root }) as Promise<LoennState>)
       .then(setLoennState)
       .catch(() => {});
   }, [isAndroid]);
@@ -227,7 +224,7 @@ export const HomeUpdatesCard = ({
   useEffect(() => {
     if (isAndroid) return;
     let active = true;
-    void callRemote<string>("runtime_platform")
+    void (rpc.invoke("runtime_platform") as Promise<string>)
       .then((value) => {
         if (active) setPlatform(value);
       })
@@ -365,25 +362,14 @@ export const HomeUpdatesCard = ({
     const root = loadLoennInstallRoot();
     setLoennInstallState("download");
     setLoennProgress(0);
-    void callRemote(
-      "download_and_install_loenn",
-      root,
-      loennUpdate.version.version,
-      loennUpdate.pkg.url,
-      loennUpdate.pkg.package_type,
-      loennUpdate.pkg.file_name,
-      loennUpdate.pkg.executable,
-      loennUpdate.pkg.sha256 || "",
-      loennUpdate.edition,
-      (state: string, value: unknown) => {
+    void rpc.stream("download_and_install_loenn", { installRoot: root, version: loennUpdate.version.version, url: loennUpdate.pkg.url, packageType: loennUpdate.pkg.package_type, fileName: loennUpdate.pkg.file_name, executable: loennUpdate.pkg.executable, sha256: loennUpdate.pkg.sha256 || "", edition: loennUpdate.edition }, (state: string, value: unknown) => {
         setLoennInstallState(state);
         if (typeof value === "number") setLoennProgress(value);
         if (state === "success") {
           refreshLoennState();
           window.setTimeout(() => setLoennInstallState(null), 1500);
         }
-      },
-    ).catch((error) => {
+      }).catch((error) => {
       console.error("Failed to update Loenn from Home", error);
       setLoennInstallState("failed");
     });

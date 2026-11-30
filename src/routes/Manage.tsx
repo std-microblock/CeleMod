@@ -29,13 +29,12 @@ import {
   findRequiredEverestVersion,
   useEverestUpdate,
 } from "../api/everestUpdate";
-import { callRemote, compareVersion } from "../utils";
+import { compareVersion } from "../utils";
 import {
   installOlympusProfiles,
   installProfileFile,
   installProfileModList,
 } from "../profileInstall";
-import { open, save } from "@tauri-apps/plugin-dialog";
 import { Icon } from "../components/Icon";
 import { Button } from "../components/Button";
 import { Collapse, useAnimatedPresence } from "../components/Motion";
@@ -69,6 +68,7 @@ import {
   selectDefaultOrphanNames,
   collectOrphanDependencyNames,
 } from "../stores/manage";
+import { rpc } from "../rpc";
 
 type ModListCheck = {
   raw: string;
@@ -332,7 +332,7 @@ const ProfileExportPopup = ({
 
   const saveExport = async () => {
     const extension = format === "json" ? "json" : "txt";
-    const destination = await save({
+    const destination = await rpc.saveDialog({
       title: _i18n.t("导出预设"),
       defaultPath: `${profile.name}.${
         format === "json"
@@ -349,7 +349,7 @@ const ProfileExportPopup = ({
       ],
     });
     if (typeof destination !== "string") return;
-    await callRemote("write_text_file", destination, preview);
+    await rpc.invoke("write_text_file", { path: destination, contents: preview });
     popup.hide();
   };
 
@@ -545,12 +545,7 @@ const showProfileRename = (
       setSaving(true);
       setError("");
       try {
-        const result = await callRemote(
-          "rename_mod_blacklist_profile",
-          gamePath,
-          oldName,
-          newName,
-        );
+        const result = await rpc.invoke("rename_mod_blacklist_profile", { gamePath, oldName, newName });
         if (String(result) !== "Success") throw new Error(String(result));
         await onRenamed();
         popup.hide();
@@ -1122,9 +1117,8 @@ export const Manage = () => {
 
   useEffect(() => {
     loadModCatalog(cacheTtl).then(setCatalog).catch(console.error);
-    callRemote("get_mod_latest_info", (data: string) =>
-      setLatestRaw(JSON.parse(data)),
-    );
+    rpc.invoke("get_mod_latest_info").then((data: string) =>
+      setLatestRaw(JSON.parse(data)));
   }, [cacheTtl]);
 
   /* Archive hashes decide whether an installed Mod still matches the newest
@@ -1137,7 +1131,7 @@ export const Manage = () => {
       return;
     }
     let canceled = false;
-    callRemote("get_mod_archive_hashes", `${gamePath}/Mods`, (data: string) => {
+    rpc.invoke("get_mod_archive_hashes", { modsFolderPath: `${gamePath}/Mods` }).then((data: string) => {
       if (!canceled) setArchiveHashes(JSON.parse(data));
     }).catch((error) => console.error("Failed to hash installed Mods", error));
     return () => {
@@ -1150,7 +1144,7 @@ export const Manage = () => {
       setOlympusProfiles([]);
       return;
     }
-    void callRemote<string>("get_olympus_presets", gamePath)
+    void (rpc.invoke("get_olympus_presets", { gamePath }) as Promise<string>)
       .then((data) =>
         setOlympusProfiles(
           (JSON.parse(data) as { name: string }[]).map(
@@ -1199,15 +1193,7 @@ export const Manage = () => {
     if (!target) return;
     duplicateFixAttempts.current.add(fingerprint(target));
     setDuplicateFixRunning(true);
-    void callRemote<string>(
-      "resolve_duplicate_mod_files",
-      gamePath,
-      target.name,
-      target.keepFile,
-      JSON.stringify(target.disabledFiles),
-      profileEnabled,
-      currentProfileName,
-    )
+    void (rpc.invoke("resolve_duplicate_mod_files", { gamePath, modName: target.name, keepFile: target.keepFile, disabledFiles: JSON.stringify(target.disabledFiles), profileEnabled, profileName: currentProfileName }) as Promise<string>)
       .then(async (result) => {
         if (result !== "Success") throw new Error(result);
         await reloadBlacklistState(gamePath);
@@ -1359,12 +1345,7 @@ export const Manage = () => {
             ? [currentProfileName]
             : [];
         if (lastApplyRequest !== request || names.length === 0) return;
-        void callRemote(
-          "apply_mod_profiles",
-          gamePath,
-          JSON.stringify(names),
-          JSON.stringify(alwaysOnOverride ?? alwaysOnMods),
-        );
+        void rpc.invoke("apply_mod_profiles", { gamePath, profileNames: JSON.stringify(names), alwaysOnMods: JSON.stringify(alwaysOnOverride ?? alwaysOnMods) });
       }, 350);
     },
     [activeProfileNames, alwaysOnMods, currentProfileName, gamePath],
@@ -1398,20 +1379,9 @@ export const Manage = () => {
       });
       if (effectiveNames.length === 0) return;
       if (profileEnabled) {
-        void callRemote(
-          "switch_mod_profile_mods",
-          gamePath,
-          currentProfileName,
-          JSON.stringify(effectiveNames),
-          enabled,
-        );
+        void rpc.invoke("switch_mod_profile_mods", { gamePath, profileName: currentProfileName, modNames: JSON.stringify(effectiveNames), enabled });
       } else {
-        void callRemote(
-          "switch_direct_blacklist",
-          gamePath,
-          JSON.stringify(files),
-          enabled,
-        );
+        void rpc.invoke("switch_direct_blacklist", { gamePath, modFiles: JSON.stringify(files), enabled });
       }
       const switchedNames = new Set(effectiveNames);
       const switchedFiles = new Set(
@@ -1592,7 +1562,7 @@ export const Manage = () => {
   const downloadMissing = useCallback(
     (name: string): Promise<boolean> => {
       return new Promise((resolve) => {
-        callRemote("get_mod_update", name, (data: string) => {
+        rpc.invoke("get_mod_update", { name }).then((data: string) => {
           if (!data) {
             resolve(false);
             return;
@@ -1614,7 +1584,7 @@ export const Manage = () => {
         names.map(
           (name) =>
             new Promise<{ name: string; source: string } | null>((resolve) => {
-              callRemote("get_mod_update", name, (data: string) => {
+              rpc.invoke("get_mod_update", { name }).then((data: string) => {
                 if (!data) return resolve(null);
                 const [fileId, , url] = JSON.parse(data);
                 resolve({
@@ -1677,18 +1647,14 @@ export const Manage = () => {
     async (name: string, update: LatestModInfo) => {
       if (update.xxHash.length === 0) return true;
       const hashes = await new Promise<Record<string, string>>((resolve) => {
-        void callRemote(
-          "get_mod_archive_hashes",
-          `${gamePath}/Mods`,
-          (data: string) => {
+        void rpc.invoke("get_mod_archive_hashes", { modsFolderPath: `${gamePath}/Mods` }).then((data: string) => {
             try {
               resolve(JSON.parse(data) as Record<string, string>);
             } catch (error) {
               console.error("Failed to parse mod hashes", error);
               resolve({});
             }
-          },
-        ).catch((error) => {
+          }).catch((error) => {
           console.error("Failed to hash installed Mods", error);
           resolve({});
         });
@@ -1967,15 +1933,10 @@ export const Manage = () => {
                         (item) => item.file,
                       ) ?? [],
                   );
-                  callRemote(
-                    "delete_mod_files",
-                    modPath,
-                    JSON.stringify(files),
-                    () => {
+                  rpc.invoke("delete_mod_files", { modsFolderPath: modPath, fileNames: JSON.stringify(files) }).then(() => {
                       reloadMods();
                       popup.hide();
-                    },
-                  );
+                    });
                 }}
               >
                 {_i18n.t("确认删除")}
@@ -2032,15 +1993,7 @@ export const Manage = () => {
           const disabled = files
             .map((item) => item.file)
             .filter((file) => file !== keepFile);
-          void callRemote<string>(
-            "resolve_duplicate_mod_files",
-            gamePath,
-            name,
-            keepFile,
-            JSON.stringify(disabled),
-            profileEnabled,
-            currentProfileName,
-          )
+          void (rpc.invoke("resolve_duplicate_mod_files", { gamePath, modName: name, keepFile, disabledFiles: JSON.stringify(disabled), profileEnabled, profileName: currentProfileName }) as Promise<string>)
             .then(async (result) => {
               if (result !== "Success") throw new Error(result);
               await reloadBlacklistState(gamePath);
@@ -2153,15 +2106,10 @@ export const Manage = () => {
                 onClick={() => {
                   setBusy(true);
                   setError("");
-                  void callRemote(
-                    "delete_mod_files",
-                    modPath,
-                    JSON.stringify(deleteFiles),
-                    () => {
+                  void rpc.invoke("delete_mod_files", { modsFolderPath: modPath, fileNames: JSON.stringify(deleteFiles) }).then(() => {
                       reloadMods();
                       popup.hide();
-                    },
-                  ).catch((reason) => {
+                    }).catch((reason) => {
                     console.error(
                       "Failed to delete duplicate Mod files",
                       reason,
@@ -2202,7 +2150,7 @@ export const Manage = () => {
           issues: [],
         });
         useEffect(() => {
-          callRemote("check_all_mod_contents", modPath, (data: string) => {
+          rpc.stream("check_all_mod_contents", { modsFolderPath: modPath }, (data: string) => {
             const next = JSON.parse(data);
             setProgress(next);
             if (next.done) setFullCheckRunning(false);
@@ -2249,17 +2197,12 @@ export const Manage = () => {
               {progress.done && progress.issues.length > 0 && (
                 <button
                   onClick={() =>
-                    callRemote(
-                      "delete_mod_files",
-                      modPath,
-                      JSON.stringify(
+                    rpc.invoke("delete_mod_files", { modsFolderPath: modPath, fileNames: JSON.stringify(
                         progress.issues.map((issue) => issue.file),
-                      ),
-                      () => {
+                      ) }).then(() => {
                         reloadMods();
                         popup.hide();
-                      },
-                    )
+                      })
                   }
                 >
                   {_i18n.t("删除损坏文件")}
@@ -2619,7 +2562,7 @@ export const Manage = () => {
                     actionMenuClosing ? "ui-popover-exit" : "ui-popover-enter"
                   }`}
                 >
-                  <button onClick={() => callRemote("open_url", modPath)}>
+                  <button onClick={() => rpc.invoke("open_url", { url: modPath })}>
                     <Icon name="file" />
                     {_i18n.t("打开 Mods 文件夹")}
                   </button>
@@ -2802,10 +2745,7 @@ export const Manage = () => {
                     className="profile-folder"
                     title={_i18n.t("打开预设文件夹")}
                     onClick={() =>
-                      void callRemote(
-                        "open_url",
-                        `${gamePath}/celemod_blacklist_profiles`,
-                      )
+                      void rpc.invoke("open_url", { url: `${gamePath}/celemod_blacklist_profiles` })
                     }
                   >
                     <Icon name="folder" />
@@ -2845,7 +2785,7 @@ export const Manage = () => {
                         </button>
                         <button
                           onClick={() => {
-                            void open({
+                            void rpc.openDialog({
                               multiple: false,
                               filters: [
                                 {
@@ -2991,11 +2931,7 @@ export const Manage = () => {
                       className="profile-delete"
                       title={_i18n.t("删除")}
                       onClick={() => {
-                        void callRemote(
-                          "remove_mod_blacklist_profile",
-                          gamePath,
-                          profile.name,
-                        )
+                        void rpc.invoke("remove_mod_blacklist_profile", { gamePath, profileName: profile.name })
                           .then((result) => {
                             if (String(result) !== "Success")
                               throw new Error(String(result));
@@ -3024,7 +2960,7 @@ export const Manage = () => {
                       profiles.some((profile) => profile.name === name)
                     )
                       return;
-                    void callRemote("new_mod_blacklist_profile", gamePath, name)
+                    void rpc.invoke("new_mod_blacklist_profile", { gamePath, profileName: name })
                       .then((result) => {
                         if (String(result) !== "Success")
                           throw new Error(String(result));

@@ -6,9 +6,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import _i18n from "../i18n";
 import celemodLogo from "../resources/Celemod.png";
+import { rpc } from "../rpc";
 import { detectDesktopPlatform } from "../tauri/window";
 import { Collapse, prefersReducedMotion } from "./Motion";
 import {
@@ -53,7 +53,7 @@ const SPLASH_RESIZE_HANDLES: ReadonlyArray<{
 const DEPTH_SLICE_OFFSETS = [3, 2, 1, 0, -1, -2, -3] as const;
 
 const getEffectiveCssZoom = () => {
-  if ("__TAURI_INTERNALS__" in window) return 1;
+  if (rpc.kind === "tauri") return 1;
   const raw = Number.parseFloat(document.documentElement.style.zoom || "1");
   return Number.isFinite(raw) && raw > 0 ? raw : 1;
 };
@@ -114,7 +114,7 @@ export function StartupSplash({
   const [isMaximized, setIsMaximized] = useState(false);
   const isCovering = phase === "spinning";
   const isWindowsDesktop =
-    detectDesktopPlatform() === "windows" && "__TAURI_INTERNALS__" in window;
+    detectDesktopPlatform() === "windows" && rpc.kind === "tauri";
 
   const backdropRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -179,9 +179,8 @@ export function StartupSplash({
     }
 
     let disposed = false;
-    const appWindow = getCurrentWindow();
     const syncMaximized = () => {
-      void appWindow
+      void rpc.window
         .isMaximized()
         .then((maximized) => {
           if (!disposed) setIsMaximized(maximized);
@@ -191,7 +190,7 @@ export function StartupSplash({
 
     syncMaximized();
     let unlisten: (() => void) | undefined;
-    void appWindow
+    void rpc.window
       .onResized(() => {
         syncMaximized();
       })
@@ -478,7 +477,7 @@ export function StartupSplash({
               if (event.button !== 0) return;
               event.preventDefault();
               event.stopPropagation();
-              void getCurrentWindow()
+              void rpc.window
                 .startResizeDragging(direction)
                 .catch(console.error);
             }}

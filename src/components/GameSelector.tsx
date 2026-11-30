@@ -2,9 +2,9 @@ import type { ChangeEventHandler } from "react";
 import _i18n, { useI18N } from "src/i18n";
 import { Icon } from "./Icon";
 import "./GameSelector.scss";
-import { callRemote } from "../utils";
 import { useCurrentEverestUltra, useGamePath } from "src/states";
 import { detectDesktopPlatform } from "../tauri/window";
+import { rpc } from "../rpc";
 
 export interface GameSelectorProps {
   paths: string[];
@@ -56,7 +56,7 @@ export const GameSelector = (props: GameSelectorProps) => {
             title={_i18n.t("打开 Mods 文件夹")}
             onClick={() => {
               if (!resolvedPath) return;
-              void callRemote("open_url", `${resolvedPath}/Mods`);
+              void rpc.invoke("open_url", { url: `${resolvedPath}/Mods` });
             }}
           >
             <Icon name="folder" />

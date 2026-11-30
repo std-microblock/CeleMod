@@ -29,10 +29,9 @@ import { Collapse, useAnimatedPresence } from "../components/Motion";
 import { createPopup, PopupContext } from "../components/Popup";
 import { useAutoDisableNewMods, useGamePath } from "../states";
 import { useDownloadStore } from "../stores/download";
-import { invokeCommand } from "../tauri/commands";
-import { callRemote } from "../utils";
 import "./Multiplayer.scss";
 import { ProgressIndicator } from "src/components/Progress";
+import { rpc } from "../rpc";
 
 type LocalState = {
   installed: boolean;
@@ -177,9 +176,9 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     if (!gamePath) return;
     const request = ++localStateRequest.current;
     try {
-      const state = await invokeCommand<LocalState>("get_miaonet_local_state", {
+      const state = await (rpc.invoke("get_miaonet_local_state", {
         gamePath,
-      });
+      }) as Promise<LocalState>);
       if (request !== localStateRequest.current) return;
       setLocalState(state);
       setLocalStateError("");
@@ -212,10 +211,7 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     setSettingsLoading(true);
     setSettingsError("");
     try {
-      const settings = await invokeCommand<MiaoNetSettings>(
-        "get_miaonet_settings",
-        { gamePath },
-      );
+      const settings = await (rpc.invoke("get_miaonet_settings", { gamePath }) as Promise<MiaoNetSettings>);
       setMiaoNetSettings(cloneMiaoNetSettings(settings));
       setSavedMiaoNetSettings(cloneMiaoNetSettings(settings));
     } catch (error) {
@@ -258,13 +254,10 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     }
     const request = ++emotePreviewRequest.current;
     const timer = window.setTimeout(() => {
-      void invokeCommand<Array<MiaoNetAtlasPreview & { index: number }>>(
-        "get_miaonet_emote_previews",
-        {
+      void (rpc.invoke("get_miaonet_emote_previews", {
           gamePath,
           emotes,
-        },
-      )
+        }) as Promise<Array<MiaoNetAtlasPreview & { index: number }>>)
         .then((loaded) => {
           if (request !== emotePreviewRequest.current) return;
           setEmotePreviews(
@@ -301,10 +294,7 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     setAuthorizationState("starting");
     setAuthorizationError("");
     try {
-      await callRemote(
-        "start_miaonet_oauth",
-        gamePath,
-        (state: unknown, detail: unknown, revision: unknown) => {
+      await rpc.stream("start_miaonet_oauth", { gamePath }, (state: unknown, detail: unknown, revision: unknown) => {
           ++localStateRequest.current;
           if (typeof revision === "number") {
             if (revision <= authorizationRevision.current) return;
@@ -331,8 +321,7 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
           ) {
             setAuthorizationState(nextState);
           }
-        },
-      );
+        });
     } catch (error) {
       setAuthorizationState("failed");
       setAuthorizationError(String(error));
@@ -345,7 +334,7 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     setLoggingOut(true);
     setLogoutError("");
     try {
-      await invokeCommand("logout_miaonet", { gamePath });
+      await rpc.invoke("logout_miaonet", { gamePath });
       setAuthorizationState("idle");
       setAuthorizationError("");
       setLocalState((state) =>
@@ -595,10 +584,7 @@ const MultiplayerGame = ({ gamePath }: { gamePath: string }) => {
     setSettingsNotice("");
     try {
       const settings = toMiaoNetSettingsUpdate(miaoNetSettings);
-      const saved = await invokeCommand<MiaoNetSettings>(
-        "save_miaonet_settings",
-        { gamePath, settings },
-      );
+      const saved = await (rpc.invoke("save_miaonet_settings", { gamePath, settings }) as Promise<MiaoNetSettings>);
       setMiaoNetSettings(cloneMiaoNetSettings(saved));
       setSavedMiaoNetSettings(cloneMiaoNetSettings(saved));
       setSettingsNotice(_i18n.t("设置已保存，重新进入游戏后生效。"));

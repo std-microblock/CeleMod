@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useCurrentLang, useGamePath } from "../states";
-import { callRemote } from "../utils";
 import _i18n from "../i18n";
 import {
   actionKey,
@@ -13,6 +12,7 @@ import {
 } from "./touchButtons";
 import { TouchButtonIcon } from "./TouchButtonIcon";
 import "./AndroidKeyBindings.scss";
+import { rpc } from "../rpc";
 
 interface Catalog {
   entries: TouchEntry[];
@@ -55,7 +55,7 @@ export function AndroidKeyBindings() {
       setLoading(false);
       return;
     }
-    void callRemote<Catalog>("get_key_bindings", gamePath, currentLang)
+    void (rpc.invoke("get_key_bindings", { gamePath, language: currentLang }) as Promise<Catalog>)
       .then((data) => {
         if (request === generation.current) {
           setCatalog(data);
@@ -80,7 +80,7 @@ export function AndroidKeyBindings() {
     setNotice("");
     const request = generation.current;
     try {
-      await callRemote("save_touch_buttons", gamePath, buttons);
+      await rpc.invoke("save_touch_buttons", { gamePath, buttons });
       if (request !== generation.current) return;
       setCatalog((current) => ({ ...current, touchButtons: buttons }));
       setDraft(undefined);

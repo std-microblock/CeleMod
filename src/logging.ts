@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { rpc } from "./rpc";
 
 const consoleLevels = ["debug", "info", "log", "warn", "error"] as const;
 type ConsoleLevel = (typeof consoleLevels)[number];
@@ -21,11 +21,13 @@ const formatValue = (value: unknown): string => {
 };
 
 const writeLog = (level: ConsoleLevel, values: unknown[]) => {
-  if (!("__TAURI_INTERNALS__" in window)) return;
-  void invoke("write_frontend_log", {
-    level,
-    message: values.map(formatValue).join(" "),
-  }).catch(() => undefined);
+  if (rpc.kind !== "tauri") return;
+  void rpc
+    .invoke("write_frontend_log", {
+      level,
+      message: values.map(formatValue).join(" "),
+    })
+    .catch(() => undefined);
 };
 
 export const initializeFrontendLogging = () => {

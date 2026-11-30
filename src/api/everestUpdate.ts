@@ -115,11 +115,8 @@ const subscribeOfficialStable = (listener: OfficialStableListener) => {
   };
 };
 
-const isTauriRuntime = () =>
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
 const requestOfficialEverestVersions = (url: string) =>
-  isTauriRuntime() ? tauriHttpFetch(url) : globalThis.fetch(url);
+  typeof window === "undefined" ? globalThis.fetch(url) : tauriHttpFetch(url);
 
 export const fetchLatestOfficialEverestStable = (
   forceRefresh = false,

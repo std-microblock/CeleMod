@@ -8,15 +8,14 @@ import {
   useAutoDisableNewMods,
   useGamePath,
 } from "../states";
-import { callRemote } from "../utils";
 import { Icon } from "./Icon";
 import { PopupContext, createPopup } from "./Popup";
 import { ProgressIndicator } from "./Progress";
 import { InstallerProgressDetail } from "./InstallerProgressDetail";
 import { parseAndroidInstallerProgress } from "./installerProgress";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./DropInstaller.scss";
 import { installProfileFile } from "../profileInstall";
+import { rpc } from "../rpc";
 
 interface LocalInstallProgress {
   current: number;
@@ -69,15 +68,7 @@ export const LocalInstallPopup = ({
   const alwaysOnMods = useAppStore((state) => state.alwaysOnMods);
 
   useEffect(() => {
-    callRemote(
-      "install_local_packages",
-      gamePath,
-      JSON.stringify(paths),
-      autoDisableNewMods,
-      profileEnabled,
-      currentProfileName,
-      JSON.stringify(alwaysOnMods),
-      (state: string, payload: string) => {
+    rpc.stream("install_local_packages", { gamePath, packagePaths: JSON.stringify(paths), autoDisableNewMods, profileEnabled, currentProfileName, alwaysOnMods: JSON.stringify(alwaysOnMods) }, (state: string, payload: string) => {
         if (state === "progress") {
           setProgress(JSON.parse(payload));
           return;
@@ -90,8 +81,7 @@ export const LocalInstallPopup = ({
         } else {
           setFatalError(payload);
         }
-      },
-    ).catch((error) => {
+      }).catch((error) => {
       localInstallRunning = false;
       setFatalError(String(error));
     });
@@ -259,22 +249,21 @@ export const DropInstaller = () => {
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void getCurrentWindow()
-      .onDragDropEvent((event) => {
-        if (event.payload.type === "enter") {
-          if (!localInstallRunning && event.payload.paths.length > 0)
+    void rpc.window
+      .onDragDrop((payload) => {
+        if (payload.type === "enter") {
+          if (!localInstallRunning && payload.paths.length > 0)
             setDragging(true);
           return;
         }
-        if (event.payload.type === "leave") {
+        if (payload.type === "leave") {
           setDragging(false);
           return;
         }
-        if (event.payload.type !== "drop") return;
-        const paths = event.payload.paths;
+        if (payload.type !== "drop") return;
+        const paths = payload.paths;
         setDragging(false);
         if (localInstallRunning || paths.length === 0) return;
         const profilePath = paths.find((path) => /\.json$/i.test(path));

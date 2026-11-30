@@ -1,6 +1,6 @@
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { rpc } from "../rpc";
 
-const describeRequest = (input: Parameters<typeof tauriFetch>[0]) => {
+const describeRequest = (input: RequestInfo | URL) => {
   const raw =
     typeof input === "string"
       ? input
@@ -15,10 +15,10 @@ const describeRequest = (input: Parameters<typeof tauriFetch>[0]) => {
   }
 };
 
-export const fetch = async (...args: Parameters<typeof tauriFetch>) => {
-  const request = describeRequest(args[0]);
+export const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const request = describeRequest(input);
   try {
-    const response = await tauriFetch(...args);
+    const response = await rpc.httpFetch(input, init);
     if (!response.ok) {
       console.error(
         `HTTP request failed: ${request} returned ${response.status} ${response.statusText}`,

@@ -1,4 +1,4 @@
-import { invokeCommand } from "./commands";
+import { rpc } from "../rpc";
 
 export type DesktopPlatform = "windows" | "macos" | "linux" | "android";
 export type WindowRgba = [number, number, number, number];
@@ -32,7 +32,7 @@ export function revealMainWindowOnce(
   backgroundColor: WindowRgba,
   preloadImageSrc?: string,
 ) {
-  if (mainWindowRevealScheduled || !("__TAURI_INTERNALS__" in window)) return;
+  if (mainWindowRevealScheduled || rpc.kind !== "tauri") return;
   mainWindowRevealScheduled = true;
 
   let revealed = false;
@@ -44,7 +44,7 @@ export function revealMainWindowOnce(
     window.clearTimeout(fallbackTimer);
     if (raf1) window.cancelAnimationFrame(raf1);
     if (raf2) window.cancelAnimationFrame(raf2);
-    void invokeCommand("show_main_window", { backgroundColor }).catch(
+    void rpc.invoke("show_main_window", { backgroundColor }).catch(
       console.error,
     );
   };

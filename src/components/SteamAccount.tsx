@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaSteam } from "react-icons/fa";
-import { invoke } from "@tauri-apps/api/core";
 import { useGamePath } from "../states";
 import { useGlobalContext } from "../App";
 import { Icon } from "./Icon";
@@ -23,9 +22,10 @@ import {
 import { SteamSyncProgress } from "./SteamSyncProgress";
 import { SteamLaunchProgress } from "./SteamLaunchProgress";
 import "./SteamAccount.scss";
+import { rpc } from "../rpc";
 
 const command = (request: Record<string, unknown>) =>
-  invoke<SteamStatus>("android_steam", { request });
+  (rpc.invoke("android_steam", { request }) as Promise<SteamStatus>);
 
 /** Compact Home/Settings entry. Sensitive forms only live in an open native dialog. */
 export function SteamAccount() {

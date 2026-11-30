@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import i18n from "../i18n";
 import { Icon } from "./Icon";
 import "./AndroidLogs.scss";
+import { rpc } from "../rpc";
 
 type LogSource = "game" | "installer" | "app";
 type LogSnapshot = {
@@ -51,7 +51,7 @@ export function AndroidLogs() {
     setSnapshot(null);
     setError("");
     setCopyStatus("");
-    invoke<LogSnapshot>("android_read_log", { source })
+    (rpc.invoke("android_read_log", { source }) as Promise<LogSnapshot>)
       .then((value) => {
         if (active && id === request.current) setSnapshot(value);
       })

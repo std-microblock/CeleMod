@@ -10,7 +10,7 @@ import {
   reloadInstalledMods,
   useAppStore,
 } from "./states";
-import { callRemote } from "./utils";
+import { rpc } from "./rpc";
 
 export interface ProfileImportProgress {
   total: number;
@@ -53,12 +53,12 @@ export const previewProfileFile = async (
   sourcePath: string,
 ) =>
   parseProfileImportResult(
-    await callRemote<string>("preview_mod_profiles", gamePath, sourcePath),
+    await (rpc.invoke("preview_mod_profiles", { gamePath, sourcePath }) as Promise<string>),
   );
 
 export const previewProfileJson = async (gamePath: string, contents: string) =>
   parseProfileImportResult(
-    await callRemote<string>("preview_mod_profiles_json", gamePath, contents),
+    await (rpc.invoke("preview_mod_profiles_json", { gamePath, contents }) as Promise<string>),
   );
 
 export const previewOlympusProfiles = async (
@@ -66,11 +66,7 @@ export const previewOlympusProfiles = async (
   profileNames: string[],
 ) =>
   parseProfileImportResult(
-    await callRemote<string>(
-      "preview_olympus_profiles",
-      gamePath,
-      JSON.stringify(profileNames),
-    ),
+    await (rpc.invoke("preview_olympus_profiles", { gamePath, profileNames: JSON.stringify(profileNames) }) as Promise<string>),
   );
 
 export const previewProfileModList = (
@@ -264,22 +260,10 @@ const downloadPlannedMods = async (
           ),
         );
     };
-    void callRemote(
-      "download_mod_batch",
-      JSON.stringify(roots),
-      `${useAppStore.getState().gamePath}/Mods/`,
-      JSON.stringify({
+    void rpc.stream("download_mod_batch", { roots: JSON.stringify(roots), modsDir: `${useAppStore.getState().gamePath}/Mods/`, downloadTypeDefaults: JSON.stringify({
         ...useAppStore.getState().downloadTypeDefaults,
         __default: true,
-      }),
-      false,
-      "",
-      JSON.stringify(useAppStore.getState().alwaysOnMods),
-      onDownloadEvent,
-      false,
-      useAppStore.getState().useMultiThread,
-      useAppStore.getState().mirror,
-    ).catch(reject);
+      }), profileEnabled: false, currentProfileName: "", alwaysOnMods: JSON.stringify(useAppStore.getState().alwaysOnMods), useCnProxy: false, multiThread: useAppStore.getState().useMultiThread, mirror: useAppStore.getState().mirror }, onDownloadEvent).catch(reject);
   });
 };
 const commitProfiles = async (
@@ -287,11 +271,7 @@ const commitProfiles = async (
   profiles: ModBlacklistProfile[],
 ) => {
   await reloadInstalledMods();
-  const raw = await callRemote<string>(
-    "commit_mod_profiles",
-    gamePath,
-    JSON.stringify(profiles),
-  );
+  const raw = await (rpc.invoke("commit_mod_profiles", { gamePath, profiles: JSON.stringify(profiles) }) as Promise<string>);
   const result = parseProfileImportResult(raw);
   await reloadBlacklistState(gamePath);
   return result;
@@ -383,7 +363,7 @@ const ProfileInstallProgress = ({
           <button
             onClick={() => {
               const root = plan.downloads[0]?.name;
-              if (root) void callRemote("cancel_mod_download", root);
+              if (root) void rpc.invoke("cancel_mod_download", { name: root });
             }}
           >
             {_i18n.t("取消")}

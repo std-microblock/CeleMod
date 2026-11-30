@@ -14,7 +14,7 @@ import type { CSSProperties } from "react";
 import "./ModList.scss";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { Awaitable, callRemote } from "../utils";
+import { Awaitable } from "../utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Content } from "../api/wegfan";
 import type { LocalSubmission } from "../api/modCatalog";
@@ -27,6 +27,7 @@ import { pickDownloadFiles } from "../downloadFiles";
 import { openSearchModDetail, type ModDetailPayload } from "./ModDetailModal";
 // @ts-ignore
 import celemodIcon from "../resources/Celemod.png";
+import { rpc } from "../rpc";
 
 const processLargeNum = (num: number) => {
   if (num < 1000) return num.toString();
@@ -526,7 +527,7 @@ export const ModList = (props: {
 
   useEffect(() => {
     let active = true;
-    callRemote("get_installed_mods", props.modFolder, (data: string) => {
+    rpc.invoke("get_installed_mods", { modsFolderPath: props.modFolder }).then((data: string) => {
       if (active) setFetchedInstalledMods(JSON.parse(data));
     });
     return () => {

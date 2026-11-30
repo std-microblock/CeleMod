@@ -19,10 +19,10 @@ import {
 import { createPopup, PopupContext } from "../components/Popup";
 import { Collapse } from "../components/Motion";
 import { useCurrentLang, useGamePath } from "../states";
-import { callRemote } from "../utils";
 import "./KeyBindings.scss";
 import { detectDesktopPlatform } from "../tauri/window";
 import { AndroidKeyBindings } from "./AndroidKeyBindings";
+import { rpc } from "../rpc";
 
 type Device = "keyboard" | "controller" | "mouse";
 type InputMode = "keyboard" | "controller";
@@ -301,11 +301,7 @@ const DesktopKeyBindings = () => {
     const currentRequest = ++requestId.current;
     setLoading(true);
     setError("");
-    void callRemote<KeyBindingCatalog>(
-      "get_key_bindings",
-      gamePath,
-      currentLang,
-    )
+    void (rpc.invoke("get_key_bindings", { gamePath, language: currentLang }) as Promise<KeyBindingCatalog>)
       .then((data) => {
         if (currentRequest !== requestId.current) return;
         setCatalog(data);
@@ -507,14 +503,14 @@ const DesktopKeyBindings = () => {
       setSaving(key);
       setError("");
       try {
-        await callRemote("update_key_binding", gamePath, {
+        await rpc.invoke("update_key_binding", { gamePath, request: {
           source: updated.source,
           actionPath: updated.actionPath,
           format: updated.format,
           keyboard: updated.keyboard,
           controller: updated.controller,
           mouse: updated.mouse,
-        });
+        } });
         setCatalog((current) => ({
           ...current,
           entries: current.entries.map((item) =>

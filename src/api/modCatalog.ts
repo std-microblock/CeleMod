@@ -1,7 +1,8 @@
 import type { Content, File as SubmissionFile } from "./wegfan";
-import { callRemote, sleep } from "../utils";
+import { sleep } from "../utils";
 import { waitForCatalogDownload } from "../catalogDownload";
 import { parseCatalogResponse } from "./catalogResponse";
+import { rpc } from "../rpc";
 
 export interface CatalogSubmission {
   id: string;
@@ -84,7 +85,7 @@ let catalogRequestId = 0;
  */
 export const isCatalogDownloading = async (): Promise<boolean> => {
   try {
-    return await callRemote<boolean>("is_mod_catalog_downloading");
+    return await (rpc.invoke("is_mod_catalog_downloading") as Promise<boolean>);
   } catch (error) {
     console.warn("Failed to query the Mod catalog download state", error);
     return false;
@@ -92,7 +93,7 @@ export const isCatalogDownloading = async (): Promise<boolean> => {
 };
 
 const requestModCatalog = (requestId: number, forceRefresh: boolean) =>
-  callRemote<string>("get_mod_catalog", forceRefresh).then((raw) => {
+  (rpc.invoke("get_mod_catalog", { forceRefresh }) as Promise<string>).then((raw) => {
     const nextCatalog = parseCatalogResponse<CatalogMod>(raw);
     if (requestId === catalogRequestId) catalog = nextCatalog;
     return nextCatalog;
@@ -102,7 +103,7 @@ export const loadModCatalog = async (
   ttlHours = 1,
   forceRefresh = false,
 ): Promise<CatalogMod[]> => {
-  await callRemote("configure_mod_cache", Math.max(0, ttlHours) * 60 * 60);
+  await rpc.invoke("configure_mod_cache", { ttlSeconds: Math.max(0, ttlHours) * 60 * 60 });
   if (catalog && !forceRefresh) return catalog;
   if (catalogPromise && !forceRefresh) return catalogPromise;
 
@@ -117,7 +118,7 @@ export const loadModCatalog = async (
       // the catalog is not lost to an 8s timeout. A real failure marks the
       // catalog offline, and retrying that would only fail again.
       const superseded = requestId !== catalogRequestId;
-      const offline = await callRemote<boolean>("is_catalog_offline").catch(
+      const offline = await (rpc.invoke("is_catalog_offline") as Promise<boolean>).catch(
         () => false,
       );
       if (

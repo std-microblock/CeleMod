@@ -4,7 +4,7 @@ import {
   reloadInstalledMods,
   useAppStore,
 } from "../states";
-import { callRemote } from "../utils";
+import { rpc } from "../rpc";
 
 export namespace Download {
   export interface TaskInfo {
@@ -125,7 +125,7 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
         [key]: { ...task, canceled: true },
       },
     }));
-    void callRemote("cancel_mod_download", task.cancelKey || name);
+    void rpc.invoke("cancel_mod_download", { name: task.cancelKey || name });
     return true;
   },
 
@@ -134,7 +134,7 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
     const task = get().tasks[key];
     if (!task || task.state !== "pending") return false;
     const paused = !task.paused;
-    void callRemote("set_mod_download_paused", task.cancelKey || name, paused);
+    void rpc.invoke("set_mod_download_paused", { name: task.cancelKey || name, paused });
     set((state) => ({
       tasks: Object.fromEntries(
         Object.entries(state.tasks).map(([entryKey, entry]) =>
@@ -335,26 +335,14 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
           reject(new Error(message));
         }
       };
-      void callRemote(
-        "download_mod_batch",
-        JSON.stringify(roots),
-        `${appState.gamePath}/Mods/`,
-        JSON.stringify({
+      void rpc.stream("download_mod_batch", { roots: JSON.stringify(roots), modsDir: `${appState.gamePath}/Mods/`, downloadTypeDefaults: JSON.stringify({
           ...appState.downloadTypeDefaults,
           __default: deferProfileUpdate
             ? true
             : autoDisableNewMods === undefined
               ? appState.downloadDefaultEnabled
               : !autoDisableNewMods,
-        }),
-        deferProfileUpdate ? false : appState.profileEnabled,
-        deferProfileUpdate ? "" : appState.currentProfileName,
-        JSON.stringify(appState.alwaysOnMods),
-        onDownloadEvent,
-        false,
-        appState.useMultiThread,
-        appState.mirror,
-      ).catch((error) => {
+        }), profileEnabled: deferProfileUpdate ? false : appState.profileEnabled, currentProfileName: deferProfileUpdate ? "" : appState.currentProfileName, alwaysOnMods: JSON.stringify(appState.alwaysOnMods), useCnProxy: false, multiThread: appState.useMultiThread, mirror: appState.mirror }, onDownloadEvent).catch((error) => {
         onFailed?.(initial, String(error));
         reject(error);
       });
@@ -524,26 +512,14 @@ export const useDownloadStore = create<DownloadStore>((set, get) => ({
       }
     };
 
-    void callRemote(
-      "download_mod_batch",
-      JSON.stringify([[name, url]]),
-      `${appState.gamePath}/Mods/`,
-      JSON.stringify({
+    void rpc.stream("download_mod_batch", { roots: JSON.stringify([[name, url]]), modsDir: `${appState.gamePath}/Mods/`, downloadTypeDefaults: JSON.stringify({
         ...appState.downloadTypeDefaults,
         __default: deferProfileUpdate
           ? true
           : autoDisableNewMods === undefined
             ? appState.downloadDefaultEnabled
             : !autoDisableNewMods,
-      }),
-      deferProfileUpdate ? false : appState.profileEnabled,
-      deferProfileUpdate ? "" : appState.currentProfileName,
-      JSON.stringify(appState.alwaysOnMods),
-      onDownloadEvent,
-      false,
-      appState.useMultiThread,
-      appState.mirror,
-    ).catch((error) => {
+      }), profileEnabled: deferProfileUpdate ? false : appState.profileEnabled, currentProfileName: deferProfileUpdate ? "" : appState.currentProfileName, alwaysOnMods: JSON.stringify(appState.alwaysOnMods), useCnProxy: false, multiThread: appState.useMultiThread, mirror: appState.mirror }, onDownloadEvent).catch((error) => {
       const current = get().tasks[key];
       if (!current || current.attemptId !== attemptId) return;
       const failedTask = {

@@ -7,7 +7,7 @@ import {
   useCurrentBlacklistProfile,
   useGamePath,
 } from "src/states";
-import { callRemote } from "src/utils";
+import { rpc } from "../rpc";
 
 export const createBlacklistContext = () => {
   const {
@@ -28,12 +28,7 @@ export const createBlacklistContext = () => {
       await adoptUntrackedMods(gamePath, useAppStore.getState().profiles, [
         name,
       ]);
-      const result = await callRemote<string>(
-        "apply_mod_profiles",
-        gamePath,
-        JSON.stringify([name]),
-        JSON.stringify(alwaysOnMods),
-      );
+      const result = await (rpc.invoke("apply_mod_profiles", { gamePath, profileNames: JSON.stringify([name]), alwaysOnMods: JSON.stringify(alwaysOnMods) }) as Promise<string>);
       if (result !== "Success") throw new Error(result);
       await reloadBlacklistState(gamePath);
     },
@@ -43,12 +38,7 @@ export const createBlacklistContext = () => {
         useAppStore.getState().profiles,
         names,
       );
-      const result = await callRemote<string>(
-        "apply_mod_profiles",
-        gamePath,
-        JSON.stringify(names),
-        JSON.stringify(alwaysOnMods),
-      );
+      const result = await (rpc.invoke("apply_mod_profiles", { gamePath, profileNames: JSON.stringify(names), alwaysOnMods: JSON.stringify(alwaysOnMods) }) as Promise<string>);
       if (result !== "Success") throw new Error(result);
       setActiveProfileNames(names);
       await reloadBlacklistState(gamePath);
@@ -67,12 +57,7 @@ export const createBlacklistContext = () => {
       if (effectiveMods.length === 0) return;
 
       if (!state.profileEnabled) {
-        const result = await callRemote<string>(
-          "switch_direct_blacklist",
-          targetGamePath,
-          JSON.stringify(effectiveMods.map((mod) => mod.file)),
-          enabled,
-        );
+        const result = await (rpc.invoke("switch_direct_blacklist", { gamePath: targetGamePath, modFiles: JSON.stringify(effectiveMods.map((mod) => mod.file)), enabled }) as Promise<string>);
         if (result !== "Success") throw new Error(result);
         const directProfile = state.currentProfile ?? {
           name: "blacklist.txt",
@@ -106,24 +91,13 @@ export const createBlacklistContext = () => {
       await adoptUntrackedMods(targetGamePath, state.profiles, [
         targetProfile.name,
       ]);
-      const result = await callRemote<string>(
-        "switch_mod_profile_mods",
-        targetGamePath,
-        targetProfile.name,
-        JSON.stringify(effectiveMods.map((mod) => mod.name)),
-        enabled,
-      );
+      const result = await (rpc.invoke("switch_mod_profile_mods", { gamePath: targetGamePath, profileName: targetProfile.name, modNames: JSON.stringify(effectiveMods.map((mod) => mod.name)), enabled }) as Promise<string>);
       if (result !== "Success") throw new Error(result);
 
       const activeNames = state.activeProfileNames.length
         ? state.activeProfileNames
         : [targetProfile.name];
-      const applyResult = await callRemote<string>(
-        "apply_mod_profiles",
-        targetGamePath,
-        JSON.stringify(activeNames),
-        JSON.stringify(targetAlwaysOnMods),
-      );
+      const applyResult = await (rpc.invoke("apply_mod_profiles", { gamePath: targetGamePath, profileNames: JSON.stringify(activeNames), alwaysOnMods: JSON.stringify(targetAlwaysOnMods) }) as Promise<string>);
       if (applyResult !== "Success") throw new Error(applyResult);
       await reloadBlacklistState(targetGamePath);
     },

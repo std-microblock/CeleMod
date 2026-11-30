@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
-import { callRemote } from "./tauri/commands";
 import { detectDesktopPlatform } from "./tauri/window";
+import { rpc } from "./rpc";
 
 export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-export { callRemote };
 
 export const useBlockingMask = () => {
   const [maskEnabled, setMaskEnabled] = useState(false);
@@ -102,8 +99,8 @@ export class URLSearchParams {
 
 export const getCelemodUA = async () => {
   const [version, hash] = await Promise.all([
-    callRemote<string>("celemod_version"),
-    callRemote<string>("celemod_hash"),
+    (rpc.invoke("celemod_version") as Promise<string>),
+    (rpc.invoke("celemod_hash") as Promise<string>),
   ]);
   return `CeleMod/${version}-${hash.slice(0, 6)}`;
 };
@@ -139,19 +136,17 @@ export const selectGamePath = async (
 ) => {
   let selected: string | string[] | null;
   if (detectDesktopPlatform() === "android") {
-    const picked = await invoke<{ path?: string } | null>(
-      "android_pick_game_dir",
-    );
+    const picked = await (rpc.invoke("android_pick_game_dir") as Promise<{ path?: string } | null>);
     selected = picked?.path ?? null;
   } else {
-    selected = await open({
+    selected = await rpc.openDialog({
       multiple: false,
       directory: true,
     });
   }
   if (typeof selected === "string") {
-    const path = await callRemote<string>("normalize_game_path", selected);
-    if (!(await callRemote<boolean>("verify_celeste_install", path))) {
+    const path = await (rpc.invoke("normalize_game_path", { path: selected }) as Promise<string>);
+    if (!(await (rpc.invoke("verify_celeste_install", { path }) as Promise<boolean>))) {
       alert("Invalid Celeste install path.");
       return;
     }

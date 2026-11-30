@@ -5,12 +5,12 @@ import { immer } from "zustand/middleware/immer";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { ModBlacklistProfile } from "./ipc/blacklist";
 import { selectAdoptableModNames } from "./modAdoption";
-import { callRemote } from "./utils";
 import {
   DEFAULT_THEME_ID,
   THEME_REGISTRY,
   type ThemeId,
 } from "./themes/registry";
+import { rpc } from "./rpc";
 
 export interface BackendDep {
   name: string;
@@ -481,7 +481,7 @@ let blacklistLoadRequest = 0;
 
 const loadProfiles = (gamePath: string) =>
   new Promise<ModBlacklistProfile[]>((resolve, reject) => {
-    void callRemote("get_blacklist_profiles", gamePath, (data: string) => {
+    void rpc.invoke("get_blacklist_profiles", { gamePath }).then((data: string) => {
       try {
         resolve(JSON.parse(data));
       } catch (error) {
@@ -492,17 +492,13 @@ const loadProfiles = (gamePath: string) =>
 
 const loadDirectBlacklist = (gamePath: string) =>
   new Promise<ModBlacklistProfile>((resolve, reject) => {
-    void callRemote(
-      "get_direct_blacklist_profile",
-      gamePath,
-      (data: string) => {
+    void rpc.invoke("get_direct_blacklist_profile", { gamePath }).then((data: string) => {
         try {
           resolve(JSON.parse(data));
         } catch (error) {
           reject(error);
         }
-      },
-    ).catch(reject);
+      }).catch(reject);
   });
 
 /**
@@ -540,13 +536,7 @@ export const adoptUntrackedMods = async (
   });
   if (adoptable.length > 0) {
     for (const profileName of selectedNames) {
-      const result = await callRemote<string>(
-        "switch_mod_profile_mods",
-        gamePath,
-        profileName,
-        JSON.stringify(adoptable),
-        true,
-      );
+      const result = await (rpc.invoke("switch_mod_profile_mods", { gamePath, profileName, modNames: JSON.stringify(adoptable), enabled: true }) as Promise<string>);
       if (result !== "Success") throw new Error(result);
     }
   }
@@ -573,20 +563,10 @@ const ensureDefaultProfile = (gamePath: string) => {
       const profiles = await loadProfiles(gamePath);
       if (profiles.length > 0) return profiles;
       const direct = await loadDirectBlacklist(gamePath);
-      const created = await callRemote<string>(
-        "new_mod_blacklist_profile",
-        gamePath,
-        "Default",
-      );
+      const created = await (rpc.invoke("new_mod_blacklist_profile", { gamePath, profileName: "Default" }) as Promise<string>);
       if (created !== "Success") throw new Error(created);
       if (direct.enabled_mods.length > 0) {
-        const switched = await callRemote<string>(
-          "switch_mod_profile_mods",
-          gamePath,
-          "Default",
-          JSON.stringify(direct.enabled_mods),
-          true,
-        );
+        const switched = await (rpc.invoke("switch_mod_profile_mods", { gamePath, profileName: "Default", modNames: JSON.stringify(direct.enabled_mods), enabled: true }) as Promise<string>);
         if (switched !== "Success") throw new Error(switched);
       }
       return loadProfiles(gamePath);
@@ -626,7 +606,7 @@ export const reloadBlacklistState = async (gamePath: string) => {
       return;
     }
     const requestedNames = JSON.parse(
-      await callRemote<string>("get_current_profiles", gamePath),
+      await (rpc.invoke("get_current_profiles", { gamePath }) as Promise<string>),
     ) as string[];
     const activeProfileNames = requestedNames.filter((name) =>
       profiles.some((profile) => profile.name === name),
@@ -635,12 +615,7 @@ export const reloadBlacklistState = async (gamePath: string) => {
       activeProfileNames.length > 0 ? activeProfileNames : [profiles[0].name];
     profiles = await adoptUntrackedMods(gamePath, profiles, selectedNames);
     if (request !== blacklistLoadRequest) return;
-    const result = await callRemote<string>(
-      "apply_mod_profiles",
-      gamePath,
-      JSON.stringify(selectedNames),
-      JSON.stringify(state.alwaysOnMods),
-    );
+    const result = await (rpc.invoke("apply_mod_profiles", { gamePath, profileNames: JSON.stringify(selectedNames), alwaysOnMods: JSON.stringify(state.alwaysOnMods) }) as Promise<string>);
     if (result !== "Success") throw new Error(result);
     if (request !== blacklistLoadRequest) return;
     const currentProfileName = selectedNames[0];
@@ -671,17 +646,13 @@ export const reloadInstalledMods = async (
   const request = ++installedModsReloadRequest;
   const installedMods = await new Promise<BackendModInfo[]>(
     (resolve, reject) => {
-      void callRemote(
-        "get_installed_mods",
-        `${gamePath}/Mods`,
-        (data: string) => {
+      void rpc.invoke("get_installed_mods", { modsFolderPath: `${gamePath}/Mods` }).then((data: string) => {
           try {
             resolve(JSON.parse(data) as BackendModInfo[]);
           } catch (error) {
             reject(error);
           }
-        },
-      ).catch(reject);
+        }).catch(reject);
     },
   );
   if (
@@ -700,19 +671,13 @@ export async function initializeAppStore() {
   initialized = true;
   const state = useAppStore.getState();
   try {
-    await callRemote(
-      "configure_mod_cache",
-      Math.max(0, state.modCacheTtlHours) * 60 * 60,
-    );
+    await rpc.invoke("configure_mod_cache", { ttlSeconds: Math.max(0, state.modCacheTtlHours) * 60 * 60 });
     let gamePath = state.gamePath;
     if (state.gamePath) {
-      gamePath = await callRemote<string>(
-        "normalize_game_path",
-        state.gamePath,
-      );
+      gamePath = await (rpc.invoke("normalize_game_path", { path: state.gamePath }) as Promise<string>);
       state.setGamePath(gamePath);
     } else {
-      const paths = (await callRemote<string>("get_celeste_dirs"))
+      const paths = (await (rpc.invoke("get_celeste_dirs") as Promise<string>))
         .split("\n")
         .filter(Boolean);
       if (paths[0]) {
@@ -726,7 +691,7 @@ export async function initializeAppStore() {
       await loadProfiles(gamePath);
     }
     if (gamePath) {
-      await callRemote("cleanup_mod_download_temp_files", gamePath);
+      await rpc.invoke("cleanup_mod_download_temp_files", { gamePath });
     }
   } catch (error) {
     console.error("Failed to initialize application state", error);

@@ -6,11 +6,11 @@ import { fetch } from "../lib/http";
 import { useGlobalContext } from "../App";
 import { useGamePath } from "../states";
 import { useDownloadStore } from "../stores/download";
-import { callRemote } from "../utils";
 import { displayException, formatStacktrace } from "./crashTrace";
 import { Icon } from "./Icon";
 import { createPopup, PopupContext } from "./Popup";
 import "./CrashAssistant.scss";
+import { rpc } from "../rpc";
 
 export interface CrashSuspect {
   name: string;
@@ -234,7 +234,7 @@ const CrashPopup = ({
   }, [analysis]);
 
   useEffect(() => {
-    callRemote("get_mod_latest_info", (data: string) => {
+    rpc.invoke("get_mod_latest_info").then((data: string) => {
       const latest = new Map(
         (JSON.parse(data) as [string, string, string, string][]).map(
           ([name, version, fileId, url]) => [
@@ -304,7 +304,7 @@ const CrashPopup = ({
           ? _i18n.t("正在使用 Legacy Loader 重启…")
           : _i18n.t("正在重启…"),
       );
-      await callRemote("restart_game_with_loader", gamePath, legacyLoader);
+      await rpc.invoke("restart_game_with_loader", { gamePath, legacyLoader });
     });
 
   const disableAndRestart = () =>
@@ -319,13 +319,13 @@ const CrashPopup = ({
         })),
         false,
       );
-      await callRemote("restart_game_with_loader", gamePath, false);
+      await rpc.invoke("restart_game_with_loader", { gamePath, legacyLoader: false });
     });
 
   const updateSelectedMods = async () => {
     if (selectedUpdates.length === 0)
       throw new Error(_i18n.t("所选 Mod 没有可用更新"));
-    await callRemote("stop_game_for_restart", gamePath);
+    await rpc.invoke("stop_game_for_restart", { gamePath });
     for (let index = 0; index < selectedUpdates.length; index += 1) {
       const suspect = selectedUpdates[index];
       setStatus(
@@ -362,19 +362,15 @@ const CrashPopup = ({
     runAction(async () => {
       await updateSelectedMods();
       setStatus(_i18n.t("更新完成，正在重启…"));
-      await callRemote("restart_game_with_loader", gamePath, false);
+      await rpc.invoke("restart_game_with_loader", { gamePath, legacyLoader: false });
     });
 
   const updateEverestAndRestart = () =>
     runAction(async () => {
       if (!latestEverest) throw new Error(_i18n.t("没有可用的 Everest 更新"));
-      await callRemote("stop_game_for_restart", gamePath);
+      await rpc.invoke("stop_game_for_restart", { gamePath });
       await new Promise<void>((resolve, reject) => {
-        callRemote(
-          "download_and_install_everest",
-          gamePath,
-          latestEverest.url,
-          (state: string, data: unknown) => {
+        rpc.stream("download_and_install_everest", { gamePath, url: latestEverest.url }, (state: string, data: unknown) => {
             if (state === "Failed") reject(new Error(String(data)));
             else if (state === "Success") resolve();
             else {
@@ -382,27 +378,18 @@ const CrashPopup = ({
                 typeof data === "number" ? ` · ${data.toFixed(0)}%` : "";
               setStatus(`${_i18n.t("正在更新 Everest")}${progress}`);
             }
-          },
-        ).catch(reject);
+          }).catch(reject);
       });
       setStatus(_i18n.t("Everest 更新完成，正在重启…"));
-      await callRemote("restart_game_with_loader", gamePath, false);
+      await rpc.invoke("restart_game_with_loader", { gamePath, legacyLoader: false });
     });
 
   const installCrashModFixAndRestart = () =>
     runAction(async () => {
       if (!crashModFix) throw new Error(_i18n.t("没有可用的 Mod 修复包"));
-      await callRemote("stop_game_for_restart", gamePath);
+      await rpc.invoke("stop_game_for_restart", { gamePath });
       await new Promise<void>((resolve, reject) => {
-        callRemote(
-          "download_and_install_crash_mod_fix",
-          gamePath,
-          crashModFix.mod_name,
-          JSON.stringify(crashModFix.affected_versions),
-          crashModFix.fixed_version,
-          crashModFix.url,
-          crashModFix.sha256,
-          (state: string, data: unknown) => {
+        rpc.stream("download_and_install_crash_mod_fix", { gamePath, modName: crashModFix.mod_name, affectedVersions: JSON.stringify(crashModFix.affected_versions), fixedVersion: crashModFix.fixed_version, url: crashModFix.url, sha256: crashModFix.sha256 }, (state: string, data: unknown) => {
             if (state === "Failed") reject(new Error(String(data)));
             else if (state === "Success") resolve();
             else {
@@ -416,11 +403,10 @@ const CrashPopup = ({
                     : _i18n.t("正在下载修复包");
               setStatus(`${action}${progress}`);
             }
-          },
-        ).catch(reject);
+          }).catch(reject);
       });
       setStatus(_i18n.t("修复完成，正在重启…"));
-      await callRemote("restart_game_with_loader", gamePath, false);
+      await rpc.invoke("restart_game_with_loader", { gamePath, legacyLoader: false });
     });
 
   return (
@@ -564,7 +550,7 @@ const CrashPopup = ({
           <span>{_i18n.t("如需向别人求助，请将此日志发送给他")}</span>
         </div>
         <button
-          onClick={() => callRemote("reveal_crash_report", analysis.reportPath)}
+          onClick={() => rpc.invoke("reveal_crash_report", { path: analysis.reportPath })}
         >
           {_i18n.t("打开所在位置")}
         </button>
@@ -645,10 +631,7 @@ export const CrashAssistant = () => {
       if (!active || checking) return;
       checking = true;
       try {
-        const analysis = await callRemote<CrashAnalysis | null>(
-          "check_everest_crash",
-          gamePath,
-        );
+        const analysis = await (rpc.invoke("check_everest_crash", { gamePath }) as Promise<CrashAnalysis | null>);
         if (
           active &&
           analysis &&

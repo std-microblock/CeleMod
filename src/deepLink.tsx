@@ -1,11 +1,10 @@
-import { listen } from "@tauri-apps/api/event";
 import { loadModCatalog } from "./api/modCatalog";
 import { parseCeleModDeepLink } from "./deepLinkParser";
 import { installProfileJson, installSingleMod } from "./profileInstall";
 import { initializeAppStore, useAppStore } from "./states";
-import { callRemote } from "./utils";
 import { createPopup, PopupContext } from "./components/Popup";
 import { useContext } from "react";
+import { rpc } from "./rpc";
 
 const showDeepLinkError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
@@ -63,7 +62,6 @@ export const handleCeleModDeepLink = async (raw: string) => {
 let listening: Promise<() => void> | undefined;
 
 export const initializeCeleModDeepLinks = () => {
-  if (!("__TAURI_INTERNALS__" in window)) return Promise.resolve(() => {});
   if (listening) return listening;
 
   let queue = Promise.resolve();
@@ -78,11 +76,11 @@ export const initializeCeleModDeepLinks = () => {
     }
   };
 
-  listening = listen<string[]>(DEEP_LINK_EVENT, (event) =>
-    enqueue(event.payload),
-  ).then(async (dispose) => {
-    enqueue(await callRemote<string[]>("take_pending_deep_links"));
-    return dispose;
-  });
+  listening = rpc
+    .listen(DEEP_LINK_EVENT, (urls) => enqueue(urls))
+    .then(async (dispose) => {
+      enqueue(await rpc.invoke("take_pending_deep_links"));
+      return dispose;
+    });
   return listening;
 };

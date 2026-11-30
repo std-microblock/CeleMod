@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
 import _i18n from "../i18n";
 import {
   featureVisible,
@@ -15,8 +14,9 @@ import { Icon } from "../components/Icon";
 import { Collapse } from "../components/Motion";
 import { ProgressIndicator } from "../components/Progress";
 import { useCurrentLang, useGamePath } from "../states";
-import { callRemote, displayDate } from "../utils";
+import { displayDate } from "../utils";
 import "./Loenn.scss";
+import { rpc } from "../rpc";
 
 interface LoennState {
   installed: boolean;
@@ -131,14 +131,14 @@ export const Loenn = () => {
 
   const refreshLocalState = useCallback(
     (root = installRoot) =>
-      callRemote<LoennState>("get_loenn_state", root)
+      (rpc.invoke("get_loenn_state", { installRoot: root }) as Promise<LoennState>)
         .then(setLocalState)
         .catch((error) => setLaunchError(String(error))),
     [installRoot],
   );
 
   useEffect(() => {
-    callRemote<string>("runtime_platform")
+    (rpc.invoke("runtime_platform") as Promise<string>)
       .then((value) => setPlatform(value))
       .catch((error) => setLaunchError(String(error)));
   }, []);
@@ -228,17 +228,7 @@ export const Loenn = () => {
     setInstallProgress(0);
     setFailedReason(null);
     setLaunchError(null);
-    callRemote(
-      "download_and_install_loenn",
-      installRoot,
-      item.version,
-      pkg.url,
-      pkg.package_type,
-      pkg.file_name,
-      pkg.executable,
-      pkg.sha256 || "",
-      edition,
-      (state: string, value: unknown) => {
+    rpc.stream("download_and_install_loenn", { installRoot, version: item.version, url: pkg.url, packageType: pkg.package_type, fileName: pkg.file_name, executable: pkg.executable, sha256: pkg.sha256 || "", edition }, (state: string, value: unknown) => {
         setInstallState(state);
         if (state === "failed") {
           setFailedReason(String(value));
@@ -249,8 +239,7 @@ export const Loenn = () => {
           setInstallProgress(100);
           void refreshLocalState(installRoot);
         }
-      },
-    ).catch((error) => {
+      }).catch((error) => {
       setInstallState("failed");
       setFailedReason(String(error));
     });
@@ -260,7 +249,7 @@ export const Loenn = () => {
     setLaunchError(null);
     // Lönn asks for the Celeste directory on first start; hand it the install CeleMod
     // already manages so the editor opens straight into the map.
-    callRemote("start_loenn", installRoot, gamePath).catch((error) =>
+    rpc.invoke("start_loenn", { installRoot, gamePath }).catch((error) =>
       setLaunchError(String(error)),
     );
   };
@@ -268,7 +257,7 @@ export const Loenn = () => {
   const chooseInstallRoot = async () => {
     setLaunchError(null);
     try {
-      const selected = await open({
+      const selected = await rpc.openDialog({
         directory: true,
         multiple: false,
         title: _i18n.t("选择其他路径"),
@@ -359,7 +348,7 @@ export const Loenn = () => {
             <button
               type="button"
               className="loenn-ghost-btn"
-              onClick={() => callRemote("open_url", activeHomepage)}
+              onClick={() => rpc.invoke("open_url", { url: activeHomepage })}
             >
               <Icon name="external" />
               <span>{_i18n.t("项目主页")}</span>
@@ -369,7 +358,7 @@ export const Loenn = () => {
             <button
               type="button"
               className="loenn-ghost-btn"
-              onClick={() => callRemote("open_url", localState.path!)}
+              onClick={() => rpc.invoke("open_url", { url: localState.path! })}
             >
               <Icon name="folder" />
               <span>{_i18n.t("打开目录")}</span>

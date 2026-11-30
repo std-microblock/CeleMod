@@ -13,11 +13,11 @@ import {
   useUseMultiThread,
 } from "../states";
 import { clearInMemoryModCatalog, loadModCatalog } from "../api/modCatalog";
-import { callRemote } from "../utils";
 import "./Settings.scss";
 import { AndroidRuntime } from "../components/AndroidRuntime";
 import { detectDesktopPlatform } from "../tauri/window";
 import { formatDisplayPath } from "../pathDisplay";
+import { rpc } from "../rpc";
 
 interface CacheStatus {
   source: string;
@@ -257,7 +257,7 @@ export const Settings = () => {
 
   const refreshCacheStatus = async () => {
     try {
-      setCacheStatus(await callRemote<CacheStatus>("get_mod_cache_status"));
+      setCacheStatus(await (rpc.invoke("get_mod_cache_status") as Promise<CacheStatus>));
     } catch (error) {
       setCacheError(String(error));
     }
@@ -499,7 +499,7 @@ export const Settings = () => {
                   onChange={(event) => {
                     const value = Math.max(0, Number(event.target.value) || 0);
                     setModCacheTtlHours(value);
-                    void callRemote("configure_mod_cache", value * 60 * 60);
+                    void rpc.invoke("configure_mod_cache", { ttlSeconds: value * 60 * 60 });
                   }}
                 />
                 <span>{_i18n.t("小时")}</span>

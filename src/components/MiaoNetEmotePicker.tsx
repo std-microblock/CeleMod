@@ -9,9 +9,9 @@ import {
 } from "react-icons/fa6";
 
 import _i18n from "src/i18n";
-import { invokeCommand } from "../tauri/commands";
 import { ProgressIndicator } from "./Progress";
 import "./MiaoNetEmotePicker.scss";
+import { rpc } from "../rpc";
 
 type AtlasCategory = "i" | "p" | "g";
 
@@ -149,9 +149,9 @@ export const MiaoNetEmotePicker = ({
     let active = true;
     setCatalogLoading(true);
     setCatalogError("");
-    void invokeCommand<AtlasCatalogEntry[]>("get_miaonet_atlas_catalog", {
+    void (rpc.invoke("get_miaonet_atlas_catalog", {
       gamePath,
-    })
+    }) as Promise<AtlasCatalogEntry[]>)
       .then((entries) => {
         if (active) setCatalog(entries);
       })
@@ -247,11 +247,11 @@ export const MiaoNetEmotePicker = ({
     const timer = window.setTimeout(() => {
       setPreviewsLoading(true);
       setPreviewError("");
-      void invokeCommand<NamedAtlasPreview[]>("get_miaonet_atlas_previews", {
+      void (rpc.invoke("get_miaonet_atlas_previews", {
         gamePath,
         category: previewCategory,
         names: missingNames,
-      })
+      }) as Promise<NamedAtlasPreview[]>)
         .then((loadedPreviews) => {
           if (request !== previewRequest.current) return;
           setPreviews((current) => ({

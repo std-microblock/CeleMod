@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon";
 import { refreshLatestUpdateInfo } from "../api/updateInfo";
 import { useEverestUpdate } from "../api/everestUpdate";
 import { checkUpdate } from "../components/SelfUpdate";
-import { callRemote, selectGamePath, useBlockingMask } from "../utils";
+import { selectGamePath, useBlockingMask } from "../utils";
 // @ts-ignore
 import strawberry from "../resources/Celemod.png";
 import {
@@ -21,6 +21,7 @@ import { detectDesktopPlatform } from "../tauri/window";
 import { SteamAccount } from "../components/SteamAccount";
 import { HomeUpdatesCard } from "../components/HomeUpdatesCard";
 import { Collapse } from "../components/Motion";
+import { rpc } from "../rpc";
 
 const formatEverestVersion = (version: string) => {
   const trimmed = version.trim();
@@ -44,7 +45,7 @@ export const Home = () => {
   const chinese = i18n.currentLang === "zh-CN";
 
   useEffect(() => {
-    void callRemote<string>("get_celeste_dirs")
+    void (rpc.invoke("get_celeste_dirs") as Promise<string>)
       .then((paths) => setGamePaths(paths.split("\n").filter(Boolean)))
       .catch(console.error);
   }, [gamePath]);
@@ -55,7 +56,7 @@ export const Home = () => {
       return;
     }
     const checkNewKeyboardInput = () => {
-      void callRemote<boolean>("has_new_keyboard_input_enabled", gamePath)
+      void (rpc.invoke("has_new_keyboard_input_enabled", { gamePath }) as Promise<boolean>)
         .then((enabled) => {
           setNewKeyboardInputEnabled(enabled);
           setNewKeyboardInputError("");
@@ -144,11 +145,7 @@ export const Home = () => {
       setActiveMods([]);
       return;
     }
-    void callRemote<string>(
-      "get_active_profile_mods",
-      gamePath,
-      JSON.stringify(alwaysOnMods),
-    )
+    void (rpc.invoke("get_active_profile_mods", { gamePath, alwaysOnMods: JSON.stringify(alwaysOnMods) }) as Promise<string>)
       .then((data) => setActiveMods(JSON.parse(data) as string[]))
       .catch(console.error);
   }, [activeProfileNames, alwaysOnMods, gamePath, profileEnabled]);
@@ -245,7 +242,7 @@ export const Home = () => {
               onClick={() => {
                 setRemovingNewKeyboardInput(true);
                 setNewKeyboardInputError("");
-                void callRemote("remove_new_keyboard_input", gamePath)
+                void rpc.invoke("remove_new_keyboard_input", { gamePath })
                   .then(() => setNewKeyboardInputEnabled(false))
                   .catch((error) => setNewKeyboardInputError(String(error)))
                   .finally(() => setRemovingNewKeyboardInput(false));
@@ -304,12 +301,7 @@ export const Home = () => {
               else mask.setMaskEnabled(true);
               mask.setMaskText(_i18n.t("正在启动"));
               try {
-                await callRemote(
-                  "start_game_directly",
-                  gamePath || gamePaths[0],
-                  v === "origin",
-                  v === "legacy",
-                );
+                await rpc.invoke("start_game_directly", { path: gamePath || gamePaths[0], origin: v === "origin", legacyLoader: v === "legacy" });
               } catch (error) {
                 setLaunchError(
                   error instanceof Error ? error.message : String(error),
@@ -462,10 +454,7 @@ export const Home = () => {
             type="button"
             className="home-community-link"
             onClick={() =>
-              void callRemote(
-                "open_url",
-                "https://github.com/std-microblock/CeleMod",
-              )
+              void rpc.invoke("open_url", { url: "https://github.com/std-microblock/CeleMod" })
             }
           >
             <Icon name="external" />

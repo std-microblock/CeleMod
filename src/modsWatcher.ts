@@ -1,10 +1,9 @@
-import { listen } from "@tauri-apps/api/event";
-import { callRemote } from "./tauri/commands";
 import {
   reloadBlacklistState,
   reloadInstalledMods,
   useAppStore,
 } from "./states";
+import { rpc } from "./rpc";
 
 export const MODS_CHANGED_EVENT = "celemod://mods-changed";
 
@@ -64,8 +63,8 @@ const reloadMods = (payload: ModsChangedPayload) => {
 
 const ensureListener = () => {
   if (listening) return listening;
-  listening = listen<ModsChangedPayload>(MODS_CHANGED_EVENT, (event) => {
-    reloadMods(event.payload);
+  listening = rpc.listen(MODS_CHANGED_EVENT, (payload) => {
+    reloadMods(payload);
   });
   return listening;
 };
@@ -73,12 +72,10 @@ const ensureListener = () => {
 /// Points the backend file watcher at the selected game and makes sure the
 /// frontend reacts to the changes it reports.
 export const syncModsWatcher = async (gamePath: string) => {
-  if (!("__TAURI_INTERNALS__" in window)) return;
   const request = ++syncRequest;
   await ensureListener();
-  const watched = await callRemote<string>(
-    "configure_mods_watcher",
-    gamePath ?? "",
-  );
+  const watched = await rpc.invoke("configure_mods_watcher", {
+    gamePath: gamePath ?? "",
+  });
   if (request === syncRequest) watchedPath = watched ?? "";
 };

@@ -12,11 +12,11 @@ import springCollabImg from "../resources/collabs/spring-collab.webp";
 // @ts-ignore
 import theRoadLessTravelledImg from "../resources/collabs/the-road-less-travelled.webp";
 
-import { callRemote } from "src/utils";
 import { Button } from "src/components/Button";
 import { useAutoDisableNewMods, useInstalledMods } from "src/states";
 import { useState } from "react";
 import { useDownloadStore } from "src/stores/download";
+import { rpc } from "../rpc";
 
 export const RecommendMaps = () => {
   const noEverest = enforceEverest();
@@ -34,7 +34,7 @@ export const RecommendMaps = () => {
     const startDownload = () => {
       if (state !== _i18n.t("安装")) return;
       setState(_i18n.t("准备下载"));
-      callRemote("get_mod_update", name, (data) => {
+      rpc.invoke("get_mod_update", { name }).then((data) => {
         if (!!data) {
           const [gbFileId] = JSON.parse(data);
           downloadMod(name, parseInt(gbFileId) === -1 ? url : gbFileId, {

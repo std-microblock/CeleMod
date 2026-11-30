@@ -1,8 +1,8 @@
 import _i18n from "src/i18n";
 import { useEffect, useRef, useState } from "react";
 import celemodLogo from "../resources/Celemod.png";
-import { callRemote, invokeCommand } from "../tauri/commands";
 import { detectDesktopPlatform } from "../tauri/window";
+import { rpc } from "../rpc";
 
 export function WindowTitlebar({
   showBrand = false,
@@ -23,8 +23,8 @@ export function WindowTitlebar({
     if (platform !== "windows") return;
 
     void Promise.all([
-      callRemote<string>("celemod_version"),
-      callRemote<string>("celemod_hash"),
+      (rpc.invoke("celemod_version") as Promise<string>),
+      (rpc.invoke("celemod_hash") as Promise<string>),
     ])
       .then(([nextVersion, nextHash]) => {
         setVersion(nextVersion);
@@ -51,7 +51,7 @@ export function WindowTitlebar({
 
     if (splashCovering) {
       if (controlsEnabledRef.current) {
-        void invokeCommand("set_window_controls_overlay_visible", {
+        void rpc.invoke("set_window_controls_overlay_visible", {
           visible: false,
         }).catch(console.error);
       }
@@ -60,17 +60,17 @@ export function WindowTitlebar({
 
     if (controlsEnabledRef.current) {
       attachControls();
-      void invokeCommand("set_window_controls_overlay_visible", {
+      void rpc.invoke("set_window_controls_overlay_visible", {
         visible: true,
       }).catch(console.error);
       return;
     }
 
     controlsEnabledRef.current = true;
-    void callRemote("enable_window_controls")
+    void rpc.invoke("enable_window_controls")
       .then(() => {
         if (splashCoveringRef.current) {
-          void invokeCommand("set_window_controls_overlay_visible", {
+          void rpc.invoke("set_window_controls_overlay_visible", {
             visible: false,
           }).catch(console.error);
         }
@@ -122,12 +122,12 @@ export function WindowTitlebar({
         )}
         onClick={(event) => {
           if (event.shiftKey)
-            void callRemote("show_log_window").catch(console.error);
+            void rpc.invoke("show_log_window").catch(console.error);
           else void window._checkUpdate?.(true).catch(console.error);
         }}
         onContextMenu={(event) => {
           event.preventDefault();
-          void callRemote("show_log_window").catch(console.error);
+          void rpc.invoke("show_log_window").catch(console.error);
         }}
       >
         <span className="caption-hash">{hash}</span>

@@ -25,7 +25,7 @@ import { searchSubmission, type Content, type Credit } from "../api/wegfan";
 import type { CatalogMod } from "../api/modCatalog";
 import { sanitizeDescriptionHtml } from "../sanitizeDescriptionHtml";
 import { externalLinkUrl } from "../externalLink";
-import { callRemote, type Awaitable } from "../utils";
+import { type Awaitable } from "../utils";
 import {
   formatCompactNumber,
   formatDetailDate,
@@ -36,6 +36,7 @@ import {
   resolveManageDependencyRow,
   type NormalizedCreditGroup,
 } from "./modDetailHelpers";
+import { rpc } from "../rpc";
 
 export interface ModDetailScreenshot {
   id?: string;
@@ -169,7 +170,7 @@ const LightboxViewer = ({
               type="button"
               className="mod-lightbox-btn"
               title={_i18n.t("在浏览器中打开原图")}
-              onClick={() => void callRemote("open_url", current.url)}
+              onClick={() => void rpc.invoke("open_url", { url: current.url })}
             >
               <Icon name="external" />
             </button>
@@ -417,7 +418,7 @@ const ModDescriptionHtml = ({ html }: { html: string }) => {
       anchor.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        void callRemote("open_url", href);
+        void rpc.invoke("open_url", { url: href });
       });
     }
 
@@ -486,7 +487,7 @@ const ModCreditsPanel = ({ groups }: { groups: NormalizedCreditGroup[] }) => {
                   type="button"
                   key={`${author.name}-${idx}`}
                   className="mod-detail-credit-item clickable"
-                  onClick={() => void callRemote("open_url", author.url!)}
+                  onClick={() => void rpc.invoke("open_url", { url: author.url! })}
                   title={author.url}
                 >
                   <span className="credit-name-row">
@@ -651,7 +652,7 @@ const ModDetailShell = ({
                 key={link.source}
                 type="button"
                 className={`mod-detail-link-btn ${idx === 0 ? "primary-link" : "secondary-link"}`}
-                onClick={() => void callRemote("open_url", link.url)}
+                onClick={() => void rpc.invoke("open_url", { url: link.url })}
                 onContextMenu={
                   idx === 0 && onRightClickPrimaryExternal
                     ? (event) => {
@@ -1088,7 +1089,7 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
       externalLinks={externalLinks}
       onRightClickPrimaryExternal={
         externalLinks[1]
-          ? () => void callRemote("open_url", externalLinks[1].url)
+          ? () => void rpc.invoke("open_url", { url: externalLinks[1].url })
           : undefined
       }
       bodyRef={bodyRef}
@@ -1884,7 +1885,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
       externalLinks={externalLinks}
       onRightClickPrimaryExternal={
         externalLinks[1]
-          ? () => void callRemote("open_url", externalLinks[1].url)
+          ? () => void rpc.invoke("open_url", { url: externalLinks[1].url })
           : undefined
       }
       bodyRef={bodyRef}
@@ -2036,7 +2037,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
               <button
                 type="button"
                 className="detail-action-btn"
-                onClick={() => void callRemote("open_url", props.modPath)}
+                onClick={() => void rpc.invoke("open_url", { url: props.modPath })}
                 title={_i18n.t("Mods 文件夹")}
               >
                 <Icon name="folder" />
