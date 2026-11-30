@@ -483,22 +483,26 @@ const ModCreditsPanel = ({ groups }: { groups: NormalizedCreditGroup[] }) => {
                 <button
                   type="button"
                   key={`${author.name}-${idx}`}
-                  className="mod-detail-credit-card clickable"
+                  className="mod-detail-credit-item clickable"
                   onClick={() => void callRemote("open_url", author.url!)}
                   title={author.url}
                 >
-                  <span className="credit-name">{author.name}</span>
+                  <span className="credit-name-row">
+                    <span className="credit-name">{author.name}</span>
+                    <Icon name="external" />
+                  </span>
                   {author.role && (
                     <span className="credit-role">{author.role}</span>
                   )}
-                  <Icon name="external" />
                 </button>
               ) : (
                 <div
                   key={`${author.name}-${idx}`}
-                  className="mod-detail-credit-card"
+                  className="mod-detail-credit-item"
                 >
-                  <span className="credit-name">{author.name}</span>
+                  <span className="credit-name-row">
+                    <span className="credit-name">{author.name}</span>
+                  </span>
                   {author.role && (
                     <span className="credit-role">{author.role}</span>
                   )}
@@ -530,10 +534,8 @@ const MetricsStrip = ({ items }: { items: MetricItem[] }) => {
           key={item.key}
           title={item.title ?? item.value}
         >
-          <span className="metric-label">
-            <Icon name={item.icon} />
-            {item.label}
-          </span>
+          <Icon name={item.icon} />
+          <span className="metric-label">{item.label}</span>
           <strong className="metric-value">{item.value}</strong>
         </div>
       ))}
@@ -1029,7 +1031,7 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
         title: views.toLocaleString(),
       });
     }
-    if (sizeBytes && sizeBytes > 0 && list.length < 4) {
+    if (sizeBytes && sizeBytes > 0) {
       list.push({
         key: "size",
         icon: "drive",
@@ -1037,23 +1039,12 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
         value: formatDetailSize(sizeBytes),
       });
     }
-    if (updatedText && list.length < 4) {
-      list.push({
-        key: "updated",
-        icon: "clock",
-        label: _i18n.t("更新时间"),
-        value: updatedText,
-      });
-    } else if (publishedText && list.length < 4) {
-      list.push({
-        key: "published",
-        icon: "calendar",
-        label: _i18n.t("发布时间"),
-        value: publishedText,
-      });
-    }
     return list;
-  }, [downloads, likes, publishedText, sizeBytes, updatedText, views]);
+  }, [downloads, likes, sizeBytes, views]);
+
+  const categorySummary = [props.category, subCategory]
+    .filter(Boolean)
+    .join(" · ");
 
   const coverUrl =
     screenshots[0]?.url ||
@@ -1121,22 +1112,21 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
             </button>
           )}
           <div className="mod-detail-hero-copy">
-            <div className="mod-detail-badges">
-              {props.category && (
-                <span className="detail-pill tone-neutral">
-                  {props.category}
-                </span>
-              )}
-              {subCategory && (
-                <span className="detail-pill tone-subtle">{subCategory}</span>
-              )}
-              {downloadDone && (
-                <span className="detail-pill tone-success">
-                  <Icon name="i-tick" />
-                  {_i18n.t("已安装")}
-                </span>
-              )}
-            </div>
+            {(categorySummary || downloadDone) && (
+              <div className="mod-detail-badges">
+                {downloadDone && (
+                  <span className="detail-pill tone-success">
+                    <Icon name="i-tick" />
+                    {_i18n.t("已安装")}
+                  </span>
+                )}
+                {categorySummary && (
+                  <span className="detail-category-text">
+                    {categorySummary}
+                  </span>
+                )}
+              </div>
+            )}
             <h2 className="mod-detail-title">{props.name}</h2>
             {subtitle && <p className="mod-detail-subtitle">{subtitle}</p>}
             <div className="mod-detail-byline">
@@ -1275,15 +1265,15 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
               {files.map((file) => (
                 <div
                   key={`${file.id}-${file.name}`}
-                  className={`mod-detail-file-card ${
+                  className={`mod-detail-file-row ${
                     file.isPrimary ? "is-primary" : ""
                   } ${file.isInstalled ? "is-installed" : ""}`}
                 >
-                  <span className="file-card-icon">
+                  <span className="file-row-icon">
                     <Icon name={file.isInstalled ? "i-tick" : "file"} />
                   </span>
-                  <div className="file-card-body">
-                    <div className="file-card-title-row">
+                  <div className="file-row-body">
+                    <div className="file-row-title-row">
                       <strong title={file.name}>{file.name}</strong>
                       {file.isPrimary && (
                         <span className="detail-pill tone-primary">
@@ -1300,9 +1290,9 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
                     {file.description &&
                       file.description.trim() &&
                       file.description.trim() !== file.name.trim() && (
-                        <div className="file-card-desc">{file.description}</div>
+                        <div className="file-row-desc">{file.description}</div>
                       )}
-                    <div className="file-card-meta">
+                    <div className="file-row-meta">
                       <span>{file.size}</span>
                       {typeof file.downloads === "number" &&
                         file.downloads > 0 && (
@@ -1312,10 +1302,10 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
                           </span>
                         )}
                       {file.id !== "-1" && (
-                        <span className="file-card-id">#{file.id}</span>
+                        <span className="file-row-id">#{file.id}</span>
                       )}
                       {file.mods && file.mods.length > 0 && (
-                        <span className="file-card-mods">
+                        <span className="file-row-mods">
                           {file.mods
                             .slice(0, 3)
                             .map((m) => `${m.name} v${m.version}`)
@@ -1329,7 +1319,7 @@ const SearchModDetailContent = (props: OpenSearchModDetailOptions) => {
                   </div>
                   <button
                     type="button"
-                    className={`file-card-download ${
+                    className={`file-row-download ${
                       file.isPrimary ? "is-primary" : ""
                     }`}
                     onClick={() =>
@@ -1562,42 +1552,48 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
   const latestCatalogVersion =
     updateInfo.version || catalogMod?.version || undefined;
 
-  const metrics: MetricItem[] = [
-    {
-      key: "author",
-      icon: "users",
-      label: _i18n.t("作者"),
-      value: meta?.submitter || cloud?.submitter || "--",
-    },
-    {
-      key: "category",
-      icon: "grid",
-      label: _i18n.t("类型"),
-      value:
-        [meta?.category, meta?.subCategory].filter(Boolean).join(" · ") ||
-        _i18n.t("本地 Mod"),
-    },
-    meta?.downloads || cloud?.downloads
-      ? {
-          key: "downloads",
-          icon: "download",
-          label: _i18n.t("下载次数"),
-          value: formatCompactNumber(meta?.downloads || cloud?.downloads || 0),
-          title: (meta?.downloads || cloud?.downloads || 0).toLocaleString(),
-        }
-      : {
-          key: "version",
-          icon: "info",
-          label: _i18n.t("当前版本"),
-          value: `v${node.version}`,
-        },
-    {
+  const downloads = meta?.downloads || cloud?.downloads || 0;
+  const likes = cloud?.likes || 0;
+  const displaySize = node.size || meta?.catalogSize;
+  const categorySummary = [meta?.category, meta?.subCategory]
+    .filter(Boolean)
+    .join(" · ");
+
+  const metrics: MetricItem[] = [];
+  if (downloads > 0) {
+    metrics.push({
+      key: "downloads",
+      icon: "download",
+      label: _i18n.t("下载次数"),
+      value: formatCompactNumber(downloads),
+      title: downloads.toLocaleString(),
+    });
+  }
+  if (likes > 0) {
+    metrics.push({
+      key: "likes",
+      icon: "heart",
+      label: _i18n.t("点赞"),
+      value: formatCompactNumber(likes),
+      title: likes.toLocaleString(),
+    });
+  }
+  if (displaySize && displaySize > 0) {
+    metrics.push({
       key: "size",
       icon: "drive",
       label: _i18n.t("文件大小"),
-      value: formatDetailSize(node.size || meta?.catalogSize),
-    },
-  ];
+      value: formatDetailSize(displaySize),
+    });
+  }
+  if (modifiedText) {
+    metrics.push({
+      key: "modified",
+      icon: "calendar",
+      label: _i18n.t("上次修改"),
+      value: modifiedText,
+    });
+  }
 
   const tabs: DetailShellProps["tabs"] = [
     { id: "overview", label: _i18n.t("概览"), icon: "info" },
@@ -1678,6 +1674,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
           className={`dep-row-main ${isInstalled ? "clickable" : ""}`}
           onClick={isInstalled ? () => navigateToMod(dep.name) : undefined}
         >
+          <span className="dep-status-dot" aria-hidden="true" />
           <div className="dep-row-title">
             <strong>{dep.name}</strong>
             <span className="dep-req-version">≥ {dep.version}</span>
@@ -1685,27 +1682,21 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
               <span className="dep-cur-version">v{depNode.version}</span>
             )}
           </div>
-          <div className="dep-row-badges">
-            {dep.optional && (
-              <span className="detail-pill tone-subtle">
-                {_i18n.t("可选依赖")}
-              </span>
-            )}
+          <div className="dep-row-status">
             {!isInstalled ? (
               <span
-                className={`detail-pill ${
+                className={`dep-status-text ${
                   dep.optional ? "tone-warning" : "tone-danger"
                 }`}
               >
                 {_i18n.t("未安装")}
               </span>
             ) : !isEnabled ? (
-              <span className="detail-pill tone-warning">
+              <span className="dep-status-text tone-warning">
                 {_i18n.t("已禁用")}
               </span>
             ) : (
-              <span className="detail-pill tone-success">
-                <Icon name="i-tick" />
+              <span className="dep-status-text tone-success">
                 {_i18n.t("已启用")}
               </span>
             )}
@@ -1716,7 +1707,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
           {!isInstalled ? (
             <button
               type="button"
-              className="dep-mini-btn is-danger"
+              className={`dep-mini-btn ${dep.optional ? "" : "is-danger"}`}
               disabled={dlState === "loading"}
               onClick={() => handleDownloadDep(dep.name)}
             >
@@ -1809,10 +1800,8 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                   {_i18n.t("已禁用")}
                 </span>
               )}
-              {meta?.category && (
-                <span className="detail-pill tone-neutral">
-                  {meta.category}
-                </span>
+              {categorySummary && (
+                <span className="detail-category-text">{categorySummary}</span>
               )}
               {node.isDirectory && (
                 <span className="detail-pill tone-info">
@@ -2101,7 +2090,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                         <button
                           key={depName}
                           type="button"
-                          className={`mod-detail-rev-chip ${
+                          className={`mod-detail-rev-item ${
                             depNode?.enabled ? "is-enabled" : "is-disabled"
                           }`}
                           onClick={() => navigateToMod(depName)}
@@ -2121,10 +2110,10 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
 
       {activeTab === "local" && (
         <div className="mod-detail-tab-panel ui-fade-enter">
-          <div className="mod-detail-kv-grid">
-            <div className="mod-detail-kv">
-              <span className="kv-label">Mod ID</span>
-              <div className="kv-value-row">
+          <dl className="mod-detail-kv-list">
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">Mod ID</dt>
+              <dd className="kv-value">
                 <code title={node.name}>{node.name}</code>
                 <button
                   type="button"
@@ -2134,12 +2123,12 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                 >
                   <Icon name={copiedKey === "id" ? "i-tick" : "copy"} />
                 </button>
-              </div>
+              </dd>
             </div>
 
-            <div className="mod-detail-kv">
-              <span className="kv-label">{_i18n.t("当前版本")}</span>
-              <div className="kv-value-row">
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">{_i18n.t("当前版本")}</dt>
+              <dd className="kv-value">
                 <strong>v{node.version}</strong>
                 {latestCatalogVersion &&
                   latestCatalogVersion !== node.version && (
@@ -2147,14 +2136,14 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                       {_i18n.t("最新")} v{latestCatalogVersion}
                     </span>
                   )}
-              </div>
+              </dd>
             </div>
 
-            <div className="mod-detail-kv span-2">
-              <span className="kv-label">{_i18n.t("本地文件")}</span>
-              <div className="kv-value-row">
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">{_i18n.t("本地文件")}</dt>
+              <dd className="kv-value">
                 <code title={node.file}>{node.file}</code>
-                <span className="detail-pill tone-subtle">
+                <span className="kv-type-tag">
                   {node.isDirectory ? _i18n.t("文件夹") : "ZIP"}
                 </span>
                 <button
@@ -2165,71 +2154,80 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                 >
                   <Icon name={copiedKey === "file" ? "i-tick" : "copy"} />
                 </button>
-              </div>
+              </dd>
             </div>
 
-            <div className="mod-detail-kv">
-              <span className="kv-label">{_i18n.t("文件大小")}</span>
-              <strong>{formatDetailSize(node.size)}</strong>
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">{_i18n.t("文件大小")}</dt>
+              <dd className="kv-value">
+                <strong>{formatDetailSize(node.size)}</strong>
+              </dd>
             </div>
 
-            <div className="mod-detail-kv">
-              <span className="kv-label">{_i18n.t("上次修改")}</span>
-              <strong>{modifiedText || "--"}</strong>
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">{_i18n.t("上次修改")}</dt>
+              <dd className="kv-value">
+                <strong>{modifiedText || "--"}</strong>
+              </dd>
             </div>
 
-            <div className="mod-detail-kv span-2">
-              <span className="kv-label">{_i18n.t("备注名称")}</span>
-              {editingRemark ? (
-                <form
-                  className="kv-remark-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    props.actions.setComment(node.name, remarkDraft.trim());
-                    setEditingRemark(false);
-                  }}
-                >
-                  <input
-                    autoFocus
-                    value={remarkDraft}
-                    placeholder={meta?.submissionName || node.name}
-                    onChange={(event) => setRemarkDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.stopPropagation();
-                        setEditingRemark(false);
-                      }
+            <div className="mod-detail-kv-row">
+              <dt className="kv-label">{_i18n.t("备注名称")}</dt>
+              <dd className="kv-value">
+                {editingRemark ? (
+                  <form
+                    className="kv-remark-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      props.actions.setComment(node.name, remarkDraft.trim());
+                      setEditingRemark(false);
                     }}
-                  />
-                  <button type="submit" className="is-primary">
-                    {_i18n.t("保存")}
-                  </button>
-                  <button type="button" onClick={() => setEditingRemark(false)}>
-                    {_i18n.t("取消")}
-                  </button>
-                </form>
-              ) : (
-                <div className="kv-value-row">
-                  <span className="kv-remark-value">
-                    {comments[node.name] || (
-                      <em className="kv-empty">{_i18n.t("未设置备注")}</em>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    className="kv-copy-btn"
-                    onClick={() => {
-                      setRemarkDraft(comments[node.name] || "");
-                      setEditingRemark(true);
-                    }}
-                    title={_i18n.t("点击编辑备注")}
                   >
-                    <Icon name="edit" />
-                  </button>
-                </div>
-              )}
+                    <input
+                      autoFocus
+                      value={remarkDraft}
+                      placeholder={meta?.submissionName || node.name}
+                      onChange={(event) => setRemarkDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          event.stopPropagation();
+                          setEditingRemark(false);
+                        }
+                      }}
+                    />
+                    <button type="submit" className="is-primary">
+                      {_i18n.t("保存")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingRemark(false)}
+                    >
+                      {_i18n.t("取消")}
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <span className="kv-remark-value">
+                      {comments[node.name] || (
+                        <em className="kv-empty">{_i18n.t("未设置备注")}</em>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="kv-copy-btn"
+                      onClick={() => {
+                        setRemarkDraft(comments[node.name] || "");
+                        setEditingRemark(true);
+                      }}
+                      title={_i18n.t("点击编辑备注")}
+                    >
+                      <Icon name="edit" />
+                    </button>
+                  </>
+                )}
+              </dd>
             </div>
-          </div>
+          </dl>
 
           {hasDuplicates && (
             <section className="mod-detail-section mod-detail-dup-section">
@@ -2261,7 +2259,7 @@ const ManageModDetailContent = (props: OpenManageModDetailOptions) => {
                       {formatDetailSize(file.size)}
                     </span>
                     <span
-                      className={`detail-pill ${
+                      className={`dup-status ${
                         file.enabled ? "tone-success" : "tone-subtle"
                       }`}
                     >
