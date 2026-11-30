@@ -2053,7 +2053,7 @@ export const Manage = () => {
             .finally(() => setBusy(false));
         };
         return (
-          <div className="duplicate-mod-popup">
+          <div className="popup-content duplicate-mod-popup">
             <div className="duplicate-header">
               <span className="duplicate-header-icon">
                 <Icon name="warn" />

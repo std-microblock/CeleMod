@@ -1571,7 +1571,7 @@
 }
 
 .popup-content.delete-mod-popup,
-.duplicate-mod-popup,
+.popup-content.duplicate-mod-popup,
 .popup-content.full-mod-check-popup {
   width: min(520px, 82vw);
   max-width: none;
@@ -1636,7 +1636,7 @@
   }
 }
 
-.duplicate-mod-popup {
+.popup-content.duplicate-mod-popup {
   width: min(620px, 86vw);
 }
 
@@ -1842,7 +1842,7 @@
   font-size: calc(12px * var(--manage-font-scale, 1));
 }
 
-.duplicate-mod-popup .buttons {
+.popup-content.duplicate-mod-popup .buttons {
   .duplicate-summary {
     align-self: center;
     margin-right: auto;
