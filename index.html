@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" class="is-booting" data-tauri-drag-region="deep">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <title>CeleMod</title>
+    <script src="./startup-boot.js"></script>
+    <link rel="stylesheet" href="./startup-boot.css" />
+  </head>
+  <body>
+    <div class="dummy"></div>
+    <div id="root">
+      <div class="boot-splash" aria-hidden="true">
+        <div class="boot-splash-anchor">
+          <div class="boot-splash-mover">
+            <img
+              class="boot-splash-strawberry"
+              src="__BOOT_SPLASH_LOGO__"
+              alt=""
+              draggable="false"
+            />
+          </div>
+          <div class="boot-splash-shadow"></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

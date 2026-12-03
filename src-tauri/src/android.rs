@@ -84,6 +84,14 @@ pub fn pick_game_dir() -> anyhow::Result<serde_json::Value> {
         .run_mobile_plugin("pickGameDir", ())?)
 }
 
+pub fn system_accent_color() -> Option<String> {
+    let result: serde_json::Value = RUNTIME
+        .get()?
+        .run_mobile_plugin("systemAccentColor", ())
+        .ok()?;
+    result["color"].as_str().map(str::to_string)
+}
+
 pub fn steam(request: serde_json::Value) -> anyhow::Result<serde_json::Value> {
     Ok(RUNTIME
         .get()

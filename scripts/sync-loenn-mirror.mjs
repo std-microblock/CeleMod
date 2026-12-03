@@ -67,7 +67,10 @@ const PLATFORMS = ULTRA
         platform: "macos",
         suffix: "-macos.zip",
         packageType: "zip",
-        executable: "Lönn.app/Contents/MacOS/Lönn.sh",
+        // v1.1.17 renamed the bundle so it can coexist with vanilla Lönn; older releases use
+        // Lönn.app, so accept either name and record whichever one the archive contains.
+        executable: "LoennUltra.app/Contents/MacOS/Lönn.sh",
+        executableFallbacks: ["Lönn.app/Contents/MacOS/Lönn.sh"],
       },
     ]
   : [
@@ -264,6 +267,7 @@ const downloadAssets = (release, directory) => {
       platform: entry.platform,
       packageType: entry.packageType,
       executable: entry.executable ?? path.basename(file),
+      executableFallbacks: entry.executableFallbacks ?? [],
       fileName: path.basename(file),
       filePath: file,
       size: stats.size,
@@ -273,10 +277,12 @@ const downloadAssets = (release, directory) => {
 };
 
 const verifyExecutable = (asset) => {
-  if (asset.packageType !== "zip" || SKIP_EXE_CHECK) return;
+  if (asset.packageType !== "zip" || SKIP_EXE_CHECK) return asset.executable;
   const entries = listZipEntries(asset.filePath);
-  const wanted = asset.executable.normalize("NFC").toLowerCase();
-  const found = entries.find((entry) => entry.toLowerCase() === wanted);
+  const wanted = [asset.executable, ...(asset.executableFallbacks ?? [])]
+    .filter(Boolean)
+    .map((value) => value.normalize("NFC").toLowerCase());
+  const found = entries.find((entry) => wanted.includes(entry.toLowerCase()));
   if (!found) {
     throw new Error(
       `${asset.fileName} does not contain ${asset.executable} (top-level entries: ${entries
@@ -284,6 +290,7 @@ const verifyExecutable = (asset) => {
         .join(", ")})`,
     );
   }
+  return found;
 };
 
 const headOrRange = async (url, expectedSize) => {
@@ -368,8 +375,12 @@ const main = async () => {
       only_zh_cn: true,
       default_tab: "ultra",
       name: "Loenn Ultra",
-      description:
+      // 描述与 OSS 上的 loenn_ultra.description 保持一致：第二段是反馈渠道提醒，
+      // Loenn Ultra 是社区分支，问题请在 QQ 反馈群反馈，不要去 Celescord 找官方支持。
+      description: [
         "基于 better-loenn 的社区增强分支，优化中文界面与输入法输入、原生支持 macOS Apple Silicon，提供大图多线程加载、素材预览图与 14 款批量制图脚本；使用独立的 loenn2-settings.conf 配置，不会覆盖原版 Lönn 设置。",
+        "如果你使用该分支遇到了似乎本不应出现的 bug，请不要在 Celescord（Celeste 官方 Discord）反馈；请先确认官方 Lönn 是否也有同样的问题。若确认是 Loenn Ultra 产生的问题，请加入反馈群（QQ 1126680495）反馈。",
+      ].join("\n\n"),
       homepage: "https://github.com/djgrayon/LoennUltra",
       versions: [],
     };
@@ -407,7 +418,8 @@ const main = async () => {
     log(`downloading ${release.version} assets into ${workDir}`);
     const assets = downloadAssets(release, workDir);
     for (const asset of assets) {
-      verifyExecutable(asset);
+      const resolved = verifyExecutable(asset);
+      if (resolved) asset.executable = resolved;
       log(`  ${asset.platform}: ${asset.fileName} ${asset.size}B sha256=${asset.sha256}`);
     }
 

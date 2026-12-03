@@ -107,7 +107,7 @@ let
   v = import $VERSIONS;
 in pkgs.fetchPnpmDeps {
   pname = "celemod-ui-deps"; version = v.version;
-  src = $REPO_ROOT/src/celemod-ui; pnpm = pkgs.pnpm_11;
+  src = $REPO_ROOT; pnpm = pkgs.pnpm_11;
   fetcherVersion = v.pnpm.fetcherVersion; hash = pkgs.lib.fakeHash;
 }
 EOF

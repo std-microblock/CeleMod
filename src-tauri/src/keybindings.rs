@@ -163,24 +163,27 @@ fn read_touch_buttons(game_path: &Path) -> Result<Vec<TouchButton>, String> {
 }
 
 #[tauri::command]
-pub(super) fn save_touch_buttons(
+pub(super) async fn save_touch_buttons(
     game_path: String,
     buttons: Vec<TouchButton>,
 ) -> Result<(), String> {
-    validate_touch_buttons(&buttons)?;
-    let game_path = PathBuf::from(normalize_game_path_impl(&game_path));
-    // A dedicated file, never game/Mod settings. The game reads it on next launch.
-    let content = serde_json::to_string_pretty(&buttons).map_err(|e| e.to_string())?;
-    if content.len() > TOUCH_BUTTON_MAX_BYTES {
-        return Err("虚拟按键配置过大。".into());
-    }
-    let path = game_path.join(TOUCH_BUTTON_FILE);
-    static SAVE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = SAVE_LOCK.lock().map_err(|e| e.to_string())?;
-    let temp = game_path.join(format!("{TOUCH_BUTTON_FILE}.tmp"));
-    fs::write(&temp, content).map_err(|e| e.to_string())?;
-    fs::rename(temp, path).map_err(|e| format!("保存虚拟按键失败：{e}"))?;
-    Ok(())
+    super::run_blocking_result(move || {
+        validate_touch_buttons(&buttons)?;
+        let game_path = PathBuf::from(normalize_game_path_impl(&game_path));
+        // A dedicated file, never game/Mod settings. The game reads it on next launch.
+        let content = serde_json::to_string_pretty(&buttons).map_err(|e| e.to_string())?;
+        if content.len() > TOUCH_BUTTON_MAX_BYTES {
+            return Err("虚拟按键配置过大。".into());
+        }
+        let path = game_path.join(TOUCH_BUTTON_FILE);
+        static SAVE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = SAVE_LOCK.lock().map_err(|e| e.to_string())?;
+        let temp = game_path.join(format!("{TOUCH_BUTTON_FILE}.tmp"));
+        fs::write(&temp, content).map_err(|e| e.to_string())?;
+        fs::rename(temp, path).map_err(|e| format!("保存虚拟按键失败：{e}"))?;
+        Ok(())
+    })
+    .await
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1006,7 +1009,14 @@ fn get_key_bindings_impl(
 }
 
 #[tauri::command]
-pub(super) fn update_key_binding(
+pub(super) async fn update_key_binding(
+    game_path: String,
+    request: UpdateKeyBindingRequest,
+) -> Result<(), String> {
+    super::run_blocking_result(move || update_key_binding_impl(game_path, request)).await
+}
+
+fn update_key_binding_impl(
     game_path: String,
     request: UpdateKeyBindingRequest,
 ) -> Result<(), String> {
@@ -1173,13 +1183,18 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let path = root.to_string_lossy().into_owned();
         assert!(read_touch_buttons(&root).unwrap().is_empty());
-        save_touch_buttons(path.clone(), vec![touch_button()]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path.clone(), vec![touch_button()]))
+            .unwrap();
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "CHAT");
         let mut changed = touch_button();
         changed.icon = "BOLT".into();
-        save_touch_buttons(path.clone(), vec![changed]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path.clone(), vec![changed])).unwrap();
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "BOLT");
-        assert!(save_touch_buttons(path.clone(), vec![touch_button(), touch_button()]).is_err());
+        assert!(tauri::async_runtime::block_on(save_touch_buttons(
+            path.clone(),
+            vec![touch_button(), touch_button()]
+        ))
+        .is_err());
         assert_eq!(read_touch_buttons(&root).unwrap()[0].icon, "BOLT");
         fs::write(
             root.join(TOUCH_BUTTON_FILE),
@@ -1187,7 +1202,7 @@ mod tests {
         )
         .unwrap();
         assert!(read_touch_buttons(&root).unwrap_err().contains("过大"));
-        save_touch_buttons(path, vec![]).unwrap();
+        tauri::async_runtime::block_on(save_touch_buttons(path, vec![])).unwrap();
         assert!(read_touch_buttons(&root).unwrap().is_empty());
         fs::remove_file(root.join(TOUCH_BUTTON_FILE)).unwrap();
         fs::remove_dir(root).unwrap();

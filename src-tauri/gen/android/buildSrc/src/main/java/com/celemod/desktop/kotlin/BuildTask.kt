@@ -50,7 +50,7 @@ open class BuildTask : DefaultTask() {
         val rootDirRel = rootDirRel ?: throw GradleException("rootDirRel cannot be null")
         val target = target ?: throw GradleException("target cannot be null")
         val release = release ?: throw GradleException("release cannot be null")
-        val args = listOf("../src/celemod-ui/node_modules/@tauri-apps/cli/tauri.js", "android", "android-studio-script");
+        val args = listOf("../node_modules/@tauri-apps/cli/tauri.js", "android", "android-studio-script");
 
         project.exec {
             workingDir(File(project.projectDir, rootDirRel))

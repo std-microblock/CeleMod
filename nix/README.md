@@ -36,11 +36,11 @@ Two derivations, both `x86_64-linux`:
 | `mkCelemodUi` | Vite/React frontend built with pnpm | `$out/dist/` |
 | `mkCelemod` | Tauri 2 shell via `rustPlatform.buildRustPackage` | `$out/bin/cele-mod` |
 
-1. `fetchPnpmDeps` snapshots `src/celemod-ui/pnpm-lock.yaml` into a
+1. `fetchPnpmDeps` snapshots `pnpm-lock.yaml` into a
    fixed-output derivation.
 2. `mkCelemodUi` builds the site offline from that store.
 3. `mkCelemod` builds the Rust workspace and its `postPatch` copies the
-   finished `dist/` into `src/celemod-ui/dist/`, so `tauri-build` finds a
+   finished `dist/` into the repository's `dist/`, so `tauri-build` finds a
    populated `frontendDist` without running node or a dev server.
 
 The Rust toolchain must be nightly: `src-tauri/src/lib.rs` uses
@@ -63,7 +63,7 @@ already pins the rev. Keep the URL in `flake.nix` and the locked rev in
 |---|---|
 | `cargoHash` | all 620 locked crates (619 registry + 1 git) |
 | `gameScanner.hash` | the pinned `game-scanner` git dependency |
-| `pnpm.depsHash` | the pnpm store for `src/celemod-ui` |
+| `pnpm.depsHash` | the pnpm store for the repository root |
 
 `pnpm.fetcherVersion` is `4`. nixpkgs 26.11 removed versions 1 and 2, and the
 locked nixpkgs accepts 3, 4 or 5; 4 is what the hash was produced with.
@@ -133,17 +133,19 @@ CMake Error at CMakeLists.txt:2 (cmake_minimum_required):
   Compatibility with CMake < 3.5 has been removed from CMake.
 ```
 
-### The pnpm deps snapshot needs `src/celemod-ui`
+### The pnpm deps snapshot covers the repository root
 
-`mkCelemodUi` takes the repository root as `src`, but the dependency snapshot
-must be taken from the subdirectory that holds the lockfile:
+Up to v1.3.1 the frontend lived in `src/celemod-ui/` and had to be snapshotted
+from that subdirectory. v1.4.0 moved `package.json`, `pnpm-lock.yaml` and
+`pnpm-workspace.yaml` to the repository root, so the snapshot now simply takes
+the whole tree:
 
 ```nix
-pnpmDeps ? celemodUiDeps (src + "/src/celemod-ui")
+pnpmDeps ? celemodUiDeps src
 ```
 
-Passing the root produces a tarball with no celemod-ui packages, and the later
-install falls back to the network and dies inside the sandbox.
+Passing a path that has no lockfile makes pnpm fall back to the network and die
+inside the sandbox.
 
 ### Do not reassign `HOME` in `buildPhase`
 
@@ -157,7 +159,7 @@ For the same reason `buildPhase` sets
 
 `tauri-build` does not fail when `frontendDist` is missing -- it silently
 produces a binary with no embedded UI. `dist/` is gitignored, so the derivation
-must populate `src/celemod-ui/dist/` before cargo runs. `TAURI_SKIP_DEVSERVER_BUILD=1`
+must populate `dist/` before cargo runs. `TAURI_SKIP_DEVSERVER_BUILD=1`
 prevents any attempt to start a dev server.
 
 ## The real-package guard

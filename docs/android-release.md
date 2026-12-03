@@ -58,7 +58,7 @@ CI 会先用 `cargo tree --locked` 检查依赖，并运行 managed hooks 和 Ko
 在配置好同版本 Android 工具链的 Windows PowerShell 中：
 
 ```powershell
-pnpm --dir src/celemod-ui install --frozen-lockfile
+pnpm install --frozen-lockfile
 ./scripts/prepare-android-runtime.ps1
 ./scripts/build-android.ps1          # Debug，调试签名
 ./scripts/build-android.ps1 -Release # Release，尚未签名

@@ -50,9 +50,9 @@ rec {
     { src
 , pname ? "celemod-ui"
 , version ? repoVersion
-    # The pnpm lockfile lives in src/celemod-ui, so the dependency snapshot
-    # must be taken from that subdirectory; the root has no lockfile.
-    , pnpmDeps ? celemodUiDeps (src + "/src/celemod-ui")
+    # Since v1.4.0 the lockfile lives at the repository root, next to
+    # Cargo.toml, so the snapshot covers the whole tree.
+    , pnpmDeps ? celemodUiDeps src
     }:
     stdenv.mkDerivation {
       inherit pname version src;
@@ -60,12 +60,12 @@ rec {
       nativeBuildInputs = [ nodejs_22 pnpm_11 pnpmConfigHook ];
 
       inherit pnpmDeps;
-      pnpmRoot = "src/celemod-ui";
+      pnpmRoot = ".";
 
       # A checkout may carry stale artefacts from a local dev run; pnpm aborts
       # on node_modules and a stale dist would mask a broken build.
       postPatch = ''
-        rm -rf src/celemod-ui/node_modules src/celemod-ui/dist
+        rm -rf node_modules dist
       '';
 
       buildPhase = ''
@@ -77,16 +77,14 @@ rec {
         # makes pnpm re-run an online install after a successful offline one.
         export pnpm_config_verify_deps_before_run=false
 
-        cd src/celemod-ui
         pnpm run build
-        cd ../..
         runHook postBuild
       '';
 
       installPhase = ''
         runHook preInstall
         mkdir -p $out
-        cp -r src/celemod-ui/dist $out/dist
+        cp -r dist $out/dist
         runHook postInstall
       '';
 
@@ -153,10 +151,10 @@ rec {
       # The frontend derivation owns the UI build; copy the result in so
       # tauri-build finds a populated frontendDist.
       postPatch = ''
-        rm -rf src/celemod-ui/dist
-        mkdir -p src/celemod-ui/dist
-        cp -r ${frontend}/dist/. src/celemod-ui/dist/
-        chmod -R u+w src/celemod-ui/dist
+        rm -rf dist
+        mkdir -p dist
+        cp -r ${frontend}/dist/. dist/
+        chmod -R u+w dist
       '';
 
       preBuild = ''

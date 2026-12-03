@@ -1,5 +1,5 @@
 <div align=center>
-<img src="src/celemod-ui/src/resources/Celemod.png" width="96" alt="CeleMod logo" />
+<img src="src/resources/Celemod.png" width="96" alt="CeleMod logo" />
 
 # CeleMod
 
@@ -62,14 +62,14 @@ An alternative mod manager for Celeste
 CeleMod uses Tauri 2, React, Zustand, and Immer. Install Node.js 20+, pnpm, Rust nightly, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
 ```bash
-pnpm --dir src/celemod-ui install
-pnpm --dir src/celemod-ui tauri dev
+pnpm install
+pnpm tauri dev
 ```
 
 Run the frontend checks and build the desktop bundle with:
 
 ```bash
-pnpm --dir src/celemod-ui typecheck
-pnpm --dir src/celemod-ui build
-pnpm --dir src/celemod-ui tauri build
+pnpm typecheck
+pnpm build
+pnpm tauri build
 ```

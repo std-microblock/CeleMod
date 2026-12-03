@@ -24,7 +24,7 @@
   };
 
   # ---------------- Frontend (pnpm) ----------------
-  # src/celemod-ui/pnpm-lock.yaml is lockfileVersion 9.0 and package.json pins
+  # pnpm-lock.yaml is lockfileVersion 9.0 and package.json pins
   # packageManager pnpm@11.13.1, so the build uses pkgs.pnpm_11 rather than
   # pkgs.pnpm. nixpkgs 26.11 removed fetcherVersion 1 and 2; this is the value
   # the locked nixpkgs still accepts.

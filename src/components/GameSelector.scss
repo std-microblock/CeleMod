@@ -1,0 +1,268 @@
+@use "../styles/theme" as theme;
+
+.gameSelector {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+  box-sizing: border-box;
+
+  .game-path-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .game-path-field {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+
+    .icon {
+      position: absolute;
+      left: 12px;
+      z-index: 1;
+      color: var(--color-fg-subtle, #{theme.$fg2});
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    select {
+      width: 100%;
+      max-width: 100%;
+      height: 40px;
+      min-height: 40px;
+      min-width: 0;
+      margin: 0;
+      padding: 10px 30px 10px 34px;
+      border: 1px solid
+        color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
+      border-radius: var(--radius-lg, 10px);
+      background-color: color-mix(
+        in srgb,
+        var(--color-surface-elevated, #{theme.$bg1}) 82%,
+        transparent
+      );
+      color: var(--color-fg, #{theme.$fg});
+      font-family:
+        ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 18px;
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      outline: none;
+      box-sizing: border-box;
+      transition:
+        border-color 140ms ease,
+        background-color 140ms ease;
+
+      &:hover {
+        border-color: color-mix(
+          in srgb,
+          var(--color-fg, #{theme.$fg}) 18%,
+          transparent
+        );
+        background-color: color-mix(
+          in srgb,
+          var(--color-surface-hover, #{theme.$bg2}) 76%,
+          transparent
+        );
+      }
+
+      &:focus-visible {
+        border-color: color-mix(
+          in srgb,
+          var(--color-primary, #{theme.$primary}) 70%,
+          transparent
+        );
+        box-shadow: 0 0 0 2px
+          color-mix(
+            in srgb,
+            var(--color-primary, #{theme.$primary}) 20%,
+            transparent
+          );
+      }
+    }
+  }
+
+  .game-mods-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid
+      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
+    border-radius: var(--radius-lg, 10px);
+    background: color-mix(
+      in srgb,
+      var(--color-surface-elevated, #{theme.$bg1}) 72%,
+      transparent
+    );
+    color: var(--color-fg-muted, #{theme.$fg1});
+    box-shadow: none;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    white-space: nowrap;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease,
+      color 140ms ease;
+
+    .icon {
+      font-size: 13px;
+      color: var(--color-fg-subtle, #{theme.$fg2});
+    }
+
+    &:hover {
+      border-color: color-mix(
+        in srgb,
+        var(--color-fg, #{theme.$fg}) 18%,
+        transparent
+      );
+      background: var(--color-surface-hover, #{theme.$bg2});
+      color: var(--color-fg, #{theme.$fg});
+
+      .icon {
+        color: var(--color-fg, #{theme.$fg});
+      }
+    }
+
+    &:active {
+      background: var(--color-surface-active, #{theme.$bg3});
+    }
+  }
+
+  .game-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .game-launch-primary,
+  .game-launch-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    border-radius: var(--radius-lg, 10px);
+    box-shadow: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      transform 100ms ease;
+
+    &:active {
+      transform: translateY(0.5px);
+    }
+  }
+
+  .game-launch-primary {
+    padding: 0 20px;
+    border: 1px solid
+      color-mix(in srgb, var(--color-primary, #{theme.$primary}) 88%, #ffffff);
+    background: var(--color-primary, #{theme.$primary});
+    color: var(--color-on-primary, #130f1c);
+    font-size: 13.5px;
+    font-weight: 600;
+
+    .icon {
+      font-size: 11px;
+    }
+
+    &:hover {
+      background: color-mix(
+        in srgb,
+        var(--color-primary, #{theme.$primary}) 88%,
+        #ffffff
+      );
+    }
+
+    &:active {
+      background: color-mix(
+        in srgb,
+        var(--color-primary, #{theme.$primary}) 84%,
+        #000000
+      );
+    }
+  }
+
+  .game-launch-secondary {
+    padding: 0 15px;
+    border: 1px solid
+      color-mix(in srgb, var(--color-fg, #{theme.$fg}) 11%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--color-surface-elevated, #{theme.$bg1}) 68%,
+      transparent
+    );
+    color: var(--color-fg-muted, #{theme.$fg1});
+    font-size: 13px;
+    font-weight: 500;
+
+    .icon {
+      font-size: 12px;
+      color: var(--color-fg-subtle, #{theme.$fg2});
+    }
+
+    &:hover {
+      border-color: color-mix(
+        in srgb,
+        var(--color-fg, #{theme.$fg}) 18%,
+        transparent
+      );
+      background: color-mix(
+        in srgb,
+        var(--color-fg, #{theme.$fg}) 9%,
+        transparent
+      );
+      color: var(--color-fg, #{theme.$fg});
+    }
+
+    &:active {
+      background: color-mix(
+        in srgb,
+        var(--color-fg, #{theme.$fg}) 13%,
+        transparent
+      );
+    }
+  }
+}
+
+@media (max-width: 620px) {
+  .gameSelector {
+    .game-path-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .game-mods-btn {
+      width: 100%;
+    }
+
+    .game-actions {
+      .game-launch-primary {
+        flex: 1 1 100%;
+      }
+
+      .game-launch-secondary {
+        flex: 1 1 0;
+      }
+    }
+  }
+}

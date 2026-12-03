@@ -103,8 +103,8 @@ in
   };
 
   # The frontend on its own, as $out/dist. It is a building block rather than
-  # something you run: the application derivation copies this tree into
-  # src/celemod-ui/dist so tauri-build can embed it into the binary. It is
+  # something you run: the application derivation copies this tree into the
+  # repository's dist/ so tauri-build can embed it into the binary. It is
   # exposed because it is by far the cheapest target to build and inspect when
   # iterating on the UI.
   "cele-mod-ui" = tools.mkCelemodUi {

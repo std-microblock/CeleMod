@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "jsx": "react-jsx",
+    "lib": ["dom", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "paths": {
+      "locales/*": ["locales/*"],
+      "src/*": ["src/*"]
+    },
+    "skipLibCheck": true,
+    "strict": false,
+    "target": "ES2022",
+    "resolveJsonModule": true
+  },
+  "include": ["src/**/*", "tests/**/*", "vite.config.ts"]
+}

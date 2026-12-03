@@ -106,7 +106,7 @@ See `android/runtime/TOUCH_CONTROLS.md` for the bridge and safety-lease contract
 
 - `dotnet run --project android/runtime-tests`: dependency preservation, binding
   versions, backup integrity/idempotence and log tee, plus existing runtime tests.
-- `pnpm --dir src/celemod-ui exec node --import tsx --test src/components/installerProgress.test.ts`
+- `pnpm test -- src/components/installerProgress.test.ts`
 - Rust unit tests in `installer_progress.rs` and `log_viewer.rs`.
 - `scripts/build-android.ps1`: frontend, managed hooks, Android Rust and Kotlin.
 - On-device installation should be tested in a separate game directory; do not

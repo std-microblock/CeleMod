@@ -33,10 +33,14 @@ use ureq::DownloadCallbackInfo;
 static TEST_MODE: AtomicBool = AtomicBool::new(false);
 static MIAONET_OAUTH_ACTIVE: AtomicBool = AtomicBool::new(false);
 static MIAONET_AUTHORIZATION_REVISION: AtomicU64 = AtomicU64::new(0);
+#[cfg(desktop)]
+static MAIN_WINDOW_SHOWN: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
 static WINDOWS_ACRYLIC_ENABLED: AtomicBool = AtomicBool::new(false);
 #[cfg(target_os = "windows")]
 static WINDOWS_ACRYLIC_SUSPENDED_FOR_MOVE_RESIZE: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "windows")]
+static WINDOWS_SNAP_OVERLAY_HIDDEN: AtomicBool = AtomicBool::new(false);
 
 fn is_test_mode() -> bool {
     TEST_MODE.load(Ordering::Relaxed)
@@ -101,18 +105,77 @@ fn emit_deep_links(app: &tauri::AppHandle, urls: impl IntoIterator<Item = url::U
     let _ = app.emit(DEEP_LINK_EVENT, &urls);
 }
 
+pub(crate) async fn run_blocking<T, F>(work: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| format!("Background task failed: {error}"))
+}
+
+pub(crate) async fn run_blocking_result<T, F>(work: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| format!("Background task failed: {error}"))?
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+async fn run_on_window_main_thread<T, F>(
+    window: &tauri::WebviewWindow,
+    work: F,
+) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce(tauri::WebviewWindow) -> Result<T, String> + Send + 'static,
+{
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    let win = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let _ = tx.try_send(work(win));
+        })
+        .map_err(|error| error.to_string())?;
+    rx.recv()
+        .await
+        .ok_or_else(|| "Main thread window operation canceled".to_string())?
+}
+
 #[tauri::command]
-fn take_pending_deep_links() -> Vec<String> {
+async fn take_pending_deep_links() -> Vec<String> {
     std::mem::take(&mut *PENDING_DEEP_LINKS.lock())
+}
+
+#[cfg(desktop)]
+fn reveal_main_window(window: &tauri::WebviewWindow) {
+    if MAIN_WINDOW_SHOWN.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
 }
 
 #[cfg(desktop)]
 fn focus_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        MAIN_WINDOW_SHOWN.store(true, Ordering::Release);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+#[cfg(target_os = "windows")]
+fn apply_windows_webview_background_color(window: &tauri::WebviewWindow, color: [u8; 4]) {
+    let webview: &tauri::Webview = window.as_ref();
+    let _ = webview.set_background_color(Some(tauri::window::Color(
+        color[0], color[1], color[2], color[3],
+    )));
 }
 
 type IpcEvent = serde_json::Value;
@@ -626,28 +689,34 @@ fn logout_miaonet_impl(game_path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_miaonet_local_state(game_path: String) -> MiaoNetLocalState {
-    let game_path = normalize_game_path_impl(&game_path);
-    let installed = get_installed_mods_sync(format!("{game_path}/Mods"))
-        .into_iter()
-        .any(|item| item.name == "MiaoNet");
-    let (authenticated, last_name) = read_miaonet_auth_state(Path::new(&game_path));
-    MiaoNetLocalState {
-        installed,
-        authenticated,
-        last_name,
-        authorization: MIAONET_AUTHORIZATION
-            .lock()
-            .as_ref()
-            .filter(|(path, _)| path == Path::new(&game_path))
-            .map(|(_, status)| status.clone()),
-    }
+async fn get_miaonet_local_state(game_path: String) -> Result<MiaoNetLocalState, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let installed = get_installed_mods_sync(format!("{game_path}/Mods"))
+            .into_iter()
+            .any(|item| item.name == "MiaoNet");
+        let (authenticated, last_name) = read_miaonet_auth_state(Path::new(&game_path));
+        MiaoNetLocalState {
+            installed,
+            authenticated,
+            last_name,
+            authorization: MIAONET_AUTHORIZATION
+                .lock()
+                .as_ref()
+                .filter(|(path, _)| path == Path::new(&game_path))
+                .map(|(_, status)| status.clone()),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_miaonet_settings(game_path: String) -> Result<MiaoNetSettings, String> {
-    let game_path = normalize_game_path_impl(&game_path);
-    load_miaonet_settings(Path::new(&game_path))
+async fn get_miaonet_settings(game_path: String) -> Result<MiaoNetSettings, String> {
+    run_blocking_result(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        load_miaonet_settings(Path::new(&game_path))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1279,7 +1348,7 @@ fn start_miaonet_oauth_impl(game_path: String, on_event: Channel<IpcEvent>) -> R
         let open_result =
             crate::android::open_miaonet_auth(&authorization_url).map_err(|e| e.to_string());
         #[cfg(not(target_os = "android"))]
-        let open_result = open_url(authorization_url);
+        let open_result = open_url_impl(authorization_url);
         if let Err(error) = open_result {
             let message = logged_error(format!("无法打开系统浏览器：{error}"));
             miaonet_oauth_event(&game_path, &on_event, "failed", Some(&message));
@@ -1537,16 +1606,19 @@ fn clear_windows_vibrancy(window: &tauri::WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn set_window_vibrancy(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+async fn set_window_vibrancy(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        if enabled {
-            apply_macos_vibrancy(&window)
-        } else {
-            window_vibrancy::clear_vibrancy(&window)
-                .map(|_| ())
-                .map_err(|error| format!("failed to clear macOS vibrancy: {error}"))
-        }
+        run_on_window_main_thread(&window, move |window| {
+            if enabled {
+                apply_macos_vibrancy(&window)
+            } else {
+                window_vibrancy::clear_vibrancy(&window)
+                    .map(|_| ())
+                    .map_err(|error| format!("failed to clear macOS vibrancy: {error}"))
+            }
+        })
+        .await
     }
 
     #[cfg(target_os = "windows")]
@@ -1555,11 +1627,14 @@ fn set_window_vibrancy(window: tauri::WebviewWindow, enabled: bool) -> Result<()
         if enabled && WINDOWS_ACRYLIC_SUSPENDED_FOR_MOVE_RESIZE.load(Ordering::Acquire) {
             return Ok(());
         }
-        if enabled {
-            apply_windows_vibrancy(&window)
-        } else {
-            clear_windows_vibrancy(&window)
-        }
+        run_on_window_main_thread(&window, move |window| {
+            if enabled {
+                apply_windows_vibrancy(&window)
+            } else {
+                clear_windows_vibrancy(&window)
+            }
+        })
+        .await
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -4769,7 +4844,7 @@ mod local_package_tests {
 }
 
 #[tauri::command]
-fn cancel_mod_download(name: String) -> bool {
+async fn cancel_mod_download(name: String) -> bool {
     if let Some(flag) = DOWNLOAD_CANCEL_FLAGS.lock().unwrap().get(&name) {
         flag.store(true, Ordering::Relaxed);
         true
@@ -4779,7 +4854,7 @@ fn cancel_mod_download(name: String) -> bool {
 }
 
 #[tauri::command]
-fn set_mod_download_paused(name: String, paused: bool) -> bool {
+async fn set_mod_download_paused(name: String, paused: bool) -> bool {
     if let Some(flag) = DOWNLOAD_PAUSE_FLAGS.lock().unwrap().get(&name) {
         flag.store(paused, Ordering::Relaxed);
         true
@@ -4789,49 +4864,58 @@ fn set_mod_download_paused(name: String, paused: bool) -> bool {
 }
 
 #[tauri::command]
-fn cleanup_mod_download_temp_files(game_path: String) -> Result<usize, String> {
-    cleanup_game_mod_download_temp_files(Path::new(&game_path))
-        .map_err(|error| format!("{error:#}"))
+async fn cleanup_mod_download_temp_files(game_path: String) -> Result<usize, String> {
+    run_blocking_result(move || {
+        cleanup_game_mod_download_temp_files(Path::new(&game_path))
+            .map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
 /// Starts watching `<game_path>/Mods` so the frontend can reload the Mod list
 /// when Everest or another tool installs Mods behind CeleMod's back. Passing an
 /// empty path stops watching.
 #[tauri::command]
-fn configure_mods_watcher(app: tauri::AppHandle, game_path: String) -> Result<String, String> {
-    let game_path = game_path.trim();
-    if game_path.is_empty() {
-        mods_watch::stop();
-        return Ok(String::new());
-    }
-    let game_path = normalize_game_path_impl(game_path);
-    mods_watch::watch(Path::new(&game_path), move |event| {
-        if let Err(error) = app.emit(mods_watch::MODS_CHANGED_EVENT, &event) {
-            crate::logging::warn(format_args!(
-                "Failed to report Mods folder changes: {error}"
-            ));
+async fn configure_mods_watcher(app: tauri::AppHandle, game_path: String) -> Result<String, String> {
+    run_blocking_result(move || {
+        let game_path = game_path.trim();
+        if game_path.is_empty() {
+            mods_watch::stop();
+            return Ok(String::new());
         }
+        let game_path = normalize_game_path_impl(game_path);
+        mods_watch::watch(Path::new(&game_path), move |event| {
+            if let Err(error) = app.emit(mods_watch::MODS_CHANGED_EVENT, &event) {
+                crate::logging::warn(format_args!(
+                    "Failed to report Mods folder changes: {error}"
+                ));
+            }
+        })
+        .map_err(|error| {
+            let message = format!("Failed to watch the Mods folder: {error:#}");
+            crate::logging::warn(format_args!("{message}"));
+            message
+        })?;
+        Ok(game_path)
     })
-    .map_err(|error| {
-        let message = format!("Failed to watch the Mods folder: {error:#}");
-        crate::logging::warn(format_args!("{message}"));
-        message
-    })?;
-    Ok(game_path)
+    .await
 }
 
 #[tauri::command]
-fn get_celeste_dirs() -> String {
-    if is_test_mode() {
-        return get_test_game_path().to_string_lossy().to_string();
-    }
-    get_celestes()
-        .iter()
-        .filter_map(|game| game.path.as_ref())
-        .map(|path| normalize_game_path_buf(path))
-        .map(|path| path.to_string_lossy().to_string())
-        .collect::<Vec<_>>()
-        .join("\n")
+async fn get_celeste_dirs() -> Result<String, String> {
+    run_blocking(|| {
+        if is_test_mode() {
+            return get_test_game_path().to_string_lossy().to_string();
+        }
+        get_celestes()
+            .iter()
+            .filter_map(|game| game.path.as_ref())
+            .map(|path| normalize_game_path_buf(path))
+            .map(|path| path.to_string_lossy().to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+    .await
 }
 
 fn start_game_directly_with_loader_impl(
@@ -5649,7 +5733,7 @@ fn install_loenn(
 }
 
 #[tauri::command]
-fn runtime_platform() -> &'static str {
+async fn runtime_platform() -> &'static str {
     std::env::consts::OS
 }
 
@@ -5725,14 +5809,14 @@ async fn android_pick_game_dir() -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-fn get_loenn_state(install_root: String) -> LoennState {
-    get_loenn_state_impl(&install_root)
+async fn get_loenn_state(install_root: String) -> Result<LoennState, String> {
+    run_blocking(move || get_loenn_state_impl(&install_root)).await
 }
 
 // Tauri deserializes these separate fields; combining them would break the existing IPC protocol.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-fn download_and_install_loenn(
+async fn download_and_install_loenn(
     install_root: String,
     version: String,
     url: String,
@@ -5742,8 +5826,8 @@ fn download_and_install_loenn(
     sha256: String,
     edition: Option<String>,
     on_event: Channel<IpcEvent>,
-) {
-    std::thread::spawn(move || {
+) -> Result<(), String> {
+    run_blocking(move || {
         if is_test_mode() {
             send_event(
                 &on_event,
@@ -5782,42 +5866,46 @@ fn download_and_install_loenn(
                 );
             }
         }
-    });
+    })
+    .await
 }
 
 #[tauri::command]
-fn start_loenn(install_root: String, game_path: Option<String>) -> Result<(), String> {
-    let root = loenn_root_dir(&install_root).map_err(|error| format!("{error:#}"))?;
-    let executable = managed_loenn_executable(&root)
-        .or_else(|| detect_loenn_executable(&root))
-        .ok_or_else(|| format!("No Lönn executable found in {}", root.display()))?;
+async fn start_loenn(install_root: String, game_path: Option<String>) -> Result<(), String> {
+    run_blocking_result(move || {
+        let root = loenn_root_dir(&install_root).map_err(|error| format!("{error:#}"))?;
+        let executable = managed_loenn_executable(&root)
+            .or_else(|| detect_loenn_executable(&root))
+            .ok_or_else(|| format!("No Lönn executable found in {}", root.display()))?;
 
-    // Lönn stops at a first-start prompt until its Celeste directory is set, so fill it in
-    // from the install CeleMod already manages. Never let this block the launch.
-    if let Some(game_path) = game_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        && !is_test_mode()
-    {
-        match ensure_loenn_game_directory(&root, game_path) {
-            Ok(Some(settings_path)) => crate::logging::info(format_args!(
-                "Prefilled the Lönn game directory in {}",
-                settings_path.display()
-            )),
-            Ok(None) => {}
-            Err(error) => crate::logging::warn(format_args!(
-                "Failed to prefill the Lönn game directory: {error:#}"
-            )),
+        // Lönn stops at a first-start prompt until its Celeste directory is set, so fill it in
+        // from the install CeleMod already manages. Never let this block the launch.
+        if let Some(game_path) = game_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            && !is_test_mode()
+        {
+            match ensure_loenn_game_directory(&root, game_path) {
+                Ok(Some(settings_path)) => crate::logging::info(format_args!(
+                    "Prefilled the Lönn game directory in {}",
+                    settings_path.display()
+                )),
+                Ok(None) => {}
+                Err(error) => crate::logging::warn(format_args!(
+                    "Failed to prefill the Lönn game directory: {error:#}"
+                )),
+            }
         }
-    }
 
-    let working_dir = executable.parent().unwrap_or(&root);
-    std::process::Command::new(&executable)
-        .current_dir(working_dir)
-        .spawn()
-        .map_err(|error| format!("Failed to start {}: {error}", executable.display()))?;
-    Ok(())
+        let working_dir = executable.parent().unwrap_or(&root);
+        std::process::Command::new(&executable)
+            .current_dir(working_dir)
+            .spawn()
+            .map_err(|error| format!("Failed to start {}: {error}", executable.display()))?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -5875,9 +5963,12 @@ async fn check_everest_crash(
 }
 
 #[tauri::command]
-fn stop_game_for_restart(game_path: String) -> Result<usize, String> {
-    let game_path = normalize_game_path_impl(&game_path);
-    stop_celeste_for_restart(Path::new(&game_path)).map_err(|error| format!("{error:#}"))
+async fn stop_game_for_restart(game_path: String) -> Result<usize, String> {
+    run_blocking_result(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        stop_celeste_for_restart(Path::new(&game_path)).map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -5891,105 +5982,568 @@ async fn restart_game_with_loader(game_path: String, legacy_loader: bool) -> Res
 }
 
 #[tauri::command]
-fn reveal_crash_report(path: String) -> Result<(), String> {
-    crash_analysis::reveal_report(&path).map_err(|error| format!("{error:#}"))
+async fn reveal_crash_report(path: String) -> Result<(), String> {
+    run_blocking_result(move || {
+        crash_analysis::reveal_report(&path).map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
-#[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+fn open_url_impl(url: String) -> Result<(), String> {
     #[cfg(target_os = "android")]
     return crate::android::open_url(&url).map_err(|e| format!("{e:#}"));
     #[cfg(not(target_os = "android"))]
+    // `open::that` waits for the launcher process on Windows, so a failing
+    // launch (the shell error dialog) would otherwise block the window.
     open::that(url).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    fs::write(path, contents).map_err(|error| error.to_string())
+async fn open_url(url: String) -> Result<(), String> {
+    run_blocking_result(move || open_url_impl(url)).await
 }
 
 #[tauri::command]
-fn verify_celeste_install(path: String) -> bool {
-    if is_test_mode() && path == get_test_game_path().to_string_lossy() {
-        return true;
-    }
-    let path = normalize_game_path_impl(&path);
-    let path = Path::new(&path);
-    if ["Celeste.exe", "Celeste", "Celeste.dll"]
-        .iter()
-        .any(|file| path.join(file).exists())
-    {
-        return true;
-    }
-    #[cfg(target_os = "macos")]
-    if path.file_name().and_then(|name| name.to_str()) == Some("Resources")
-        && path
-            .parent()
-            .map(|contents| contents.join("MacOS").join("Celeste").exists())
-            .unwrap_or(false)
-    {
-        return true;
-    }
-    false
+async fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    run_blocking_result(move || fs::write(path, contents).map_err(|error| error.to_string())).await
 }
 
 #[tauri::command]
-fn normalize_game_path(path: String) -> String {
-    normalize_game_path_impl(&path)
+async fn verify_celeste_install(path: String) -> Result<bool, String> {
+    run_blocking(move || {
+        if is_test_mode() && path == get_test_game_path().to_string_lossy() {
+            return true;
+        }
+        let path = normalize_game_path_impl(&path);
+        let path = Path::new(&path);
+        if ["Celeste.exe", "Celeste", "Celeste.dll"]
+            .iter()
+            .any(|file| path.join(file).exists())
+        {
+            return true;
+        }
+        #[cfg(target_os = "macos")]
+        if path.file_name().and_then(|name| name.to_str()) == Some("Resources")
+            && path
+                .parent()
+                .map(|contents| contents.join("MacOS").join("Celeste").exists())
+                .unwrap_or(false)
+        {
+            return true;
+        }
+        false
+    })
+    .await
 }
 
 #[tauri::command]
-fn celemod_version() -> String {
+async fn normalize_game_path(path: String) -> Result<String, String> {
+    run_blocking(move || normalize_game_path_impl(&path)).await
+}
+
+#[tauri::command]
+async fn celemod_version() -> String {
     env!("VERSION").to_string()
 }
 
 #[tauri::command]
-fn celemod_hash() -> String {
+async fn celemod_hash() -> String {
     env!("GIT_HASH").to_string()
 }
 
+#[cfg(target_os = "windows")]
+fn find_windows_snap_overlay_hwnd(
+    parent: winapi::shared::windef::HWND,
+) -> Option<winapi::shared::windef::HWND> {
+    use winapi::um::winuser::FindWindowExW;
+
+    // `"TboSnapOverlay\0"` as UTF-16, matching `tauri-plugin-window-controls`.
+    const SNAP_OVERLAY_CLASS: &[u16] = &[
+        0x54, 0x62, 0x6f, 0x53, 0x6e, 0x61, 0x70, 0x4f, 0x76, 0x65, 0x72, 0x6c, 0x61, 0x79, 0x00,
+    ];
+
+    let overlay = unsafe {
+        FindWindowExW(
+            parent,
+            std::ptr::null_mut(),
+            SNAP_OVERLAY_CLASS.as_ptr(),
+            SNAP_OVERLAY_CLASS.as_ptr(),
+        )
+    };
+    if overlay.is_null() {
+        None
+    } else {
+        Some(overlay)
+    }
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn windows_snap_overlay_visibility_subclass_proc(
+    hwnd: winapi::shared::windef::HWND,
+    message: winapi::shared::minwindef::UINT,
+    wparam: winapi::shared::minwindef::WPARAM,
+    lparam: winapi::shared::minwindef::LPARAM,
+    subclass_id: winapi::shared::basetsd::UINT_PTR,
+    _ref_data: winapi::shared::basetsd::DWORD_PTR,
+) -> winapi::shared::minwindef::LRESULT {
+    use winapi::um::{
+        commctrl::{DefSubclassProc, RemoveWindowSubclass},
+        winuser::{SW_HIDE, ShowWindow, WM_DPICHANGED, WM_NCDESTROY, WM_SIZE},
+    };
+
+    if message == WM_NCDESTROY {
+        WINDOWS_SNAP_OVERLAY_HIDDEN.store(false, Ordering::Release);
+        unsafe {
+            RemoveWindowSubclass(
+                hwnd,
+                Some(windows_snap_overlay_visibility_subclass_proc),
+                subclass_id,
+            );
+        }
+        return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    }
+
+    let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+
+    if matches!(message, WM_SIZE | WM_DPICHANGED)
+        && WINDOWS_SNAP_OVERLAY_HIDDEN.load(Ordering::Acquire)
+        && let Some(overlay) = find_windows_snap_overlay_hwnd(hwnd)
+    {
+        unsafe {
+            ShowWindow(overlay, SW_HIDE);
+        }
+    }
+
+    result
+}
+
 #[tauri::command]
-fn enable_window_controls(window: tauri::WebviewWindow) -> Result<(), String> {
+async fn enable_window_controls(window: tauri::WebviewWindow) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         use tauri_plugin_window_controls::WindowControlsExt;
 
-        window
-            .set_title_bar_height(45)
-            .map_err(|error| error.to_string())?;
-        window
-            .set_title_bar_overlay(true)
-            .map_err(|error| error.to_string())?;
+        run_on_window_main_thread(&window, move |window| {
+            window
+                .set_title_bar_height(45)
+                .map_err(|error| error.to_string())?;
+            window
+                .set_title_bar_overlay(true)
+                .map_err(|error| error.to_string())?;
+            Ok(())
+        })
+        .await
     }
 
     #[cfg(not(target_os = "windows"))]
+    {
+        let _ = window;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn show_main_window(
+    window: tauri::WebviewWindow,
+    background_color: Option<[u8; 4]>,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    if let Some(color) = background_color {
+        apply_windows_webview_background_color(&window, color);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = background_color;
+
+    #[cfg(desktop)]
+    reveal_main_window(&window);
+
+    #[cfg(not(desktop))]
     let _ = window;
 
     Ok(())
 }
 
 #[tauri::command]
-fn set_catalog_offline(offline: bool) {
+async fn set_webview_background_color(
+    window: tauri::WebviewWindow,
+    color: [u8; 4],
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    apply_windows_webview_background_color(&window, color);
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, color);
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_window_controls_overlay_visible(
+    window: tauri::WebviewWindow,
+    visible: bool,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use winapi::{
+            shared::windef::HWND,
+            um::{
+                commctrl::{RemoveWindowSubclass, SetWindowSubclass},
+                winuser::{SW_HIDE, SW_SHOWNA, ShowWindow},
+            },
+        };
+
+        const SNAP_VISIBILITY_SUBCLASS_ID: usize = 0x4345_4C46;
+        WINDOWS_SNAP_OVERLAY_HIDDEN.store(!visible, Ordering::Release);
+        let hwnd = window
+            .hwnd()
+            .map_err(|error| format!("failed to get the Windows window handle: {error}"))?
+            .0 as isize;
+        run_on_window_main_thread(&window, move |_| {
+            let hwnd = hwnd as HWND;
+            unsafe {
+                RemoveWindowSubclass(
+                    hwnd,
+                    Some(windows_snap_overlay_visibility_subclass_proc),
+                    SNAP_VISIBILITY_SUBCLASS_ID,
+                );
+                SetWindowSubclass(
+                    hwnd,
+                    Some(windows_snap_overlay_visibility_subclass_proc),
+                    SNAP_VISIBILITY_SUBCLASS_ID,
+                    0,
+                );
+            }
+            if let Some(overlay) = find_windows_snap_overlay_hwnd(hwnd) {
+                let hidden = WINDOWS_SNAP_OVERLAY_HIDDEN.load(Ordering::Acquire);
+                unsafe {
+                    ShowWindow(overlay, if hidden { SW_HIDE } else { SW_SHOWNA });
+                }
+            }
+            Ok(())
+        })
+        .await?;
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, visible);
+
+    Ok(())
+}
+
+const SYSTEM_ACCENT_CHANGED_EVENT: &str = "celemod://system-accent-changed";
+
+#[cfg(target_os = "windows")]
+static SYSTEM_ACCENT_APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "windows")]
+fn read_windows_registry_bytes(subkey: &str, value_name: &str) -> Option<Vec<u8>> {
+    use winapi::um::winreg::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
+
+    let subkey_w: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value_w: Vec<u16> = value_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut size: u32 = 0;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_BINARY,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    };
+    if status != 0 || size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_BINARY,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr() as *mut _,
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    buf.truncate(size as usize);
+    Some(buf)
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_registry_dword(subkey: &str, value_name: &str) -> Option<u32> {
+    use winapi::um::winreg::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+
+    let subkey_w: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value_w: Vec<u16> = value_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut data: u32 = 0;
+    let mut size: u32 = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey_w.as_ptr(),
+            value_w.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&mut data as *mut u32) as *mut _,
+            &mut size,
+        )
+    };
+    (status == 0).then_some(data)
+}
+
+#[cfg(target_os = "windows")]
+fn read_system_accent_color() -> Option<String> {
+    // Explorer\Accent\AccentPalette stores 8 RGBA shades:
+    // [Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3, Unused].
+    // Index 1 (AccentLight2) is Windows 11's dark-mode primary accent color.
+    if let Some(palette) = read_windows_registry_bytes(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+        "AccentPalette",
+    ) && palette.len() >= 16
+    {
+        let (r, g, b) = (palette[4], palette[5], palette[6]);
+        if (r, g, b) != (0, 0, 0) {
+            return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+        }
+    }
+    // DWM\AccentColor is stored in 0xAABBGGRR format.
+    if let Some(abgr) =
+        read_windows_registry_dword("Software\\Microsoft\\Windows\\DWM", "AccentColor")
+    {
+        let r = (abgr & 0xff) as u8;
+        let g = ((abgr >> 8) & 0xff) as u8;
+        let b = ((abgr >> 16) & 0xff) as u8;
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    // DWM\ColorizationColor is stored in 0xAARRGGBB format.
+    if let Some(argb) =
+        read_windows_registry_dword("Software\\Microsoft\\Windows\\DWM", "ColorizationColor")
+    {
+        let r = ((argb >> 16) & 0xff) as u8;
+        let g = ((argb >> 8) & 0xff) as u8;
+        let b = (argb & 0xff) as u8;
+        return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn read_system_accent_color() -> Option<String> {
+    let output = std::process::Command::new("defaults")
+        .args(["read", "-g", "AppleAccentColor"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return Some("#007aff".to_string());
+    }
+    let code = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let hex = match code.as_str() {
+        "-1" => "#8e8e93",
+        "0" => "#ff3b30",
+        "1" => "#ff9500",
+        "2" => "#ffcc00",
+        "3" => "#34c759",
+        "4" => "#007aff",
+        "5" => "#af52de",
+        "6" => "#ff2d55",
+        _ => "#007aff",
+    };
+    Some(hex.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn read_system_accent_color() -> Option<String> {
+    if let Ok(output) = std::process::Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.portal.Desktop",
+            "--object-path",
+            "/org/freedesktop/portal/desktop",
+            "--method",
+            "org.freedesktop.portal.Settings.Read",
+            "org.freedesktop.appearance",
+            "accent-color",
+        ])
+        .output()
+        && output.status.success()
+    {
+        let text = String::from_utf8_lossy(&output.stdout);
+        let floats: Vec<f64> = text
+            .split(|c: char| !c.is_ascii_digit() && c != '.' && c != '-')
+            .filter_map(|token| token.parse::<f64>().ok())
+            .collect();
+        if floats.len() >= 3
+            && floats[..3]
+                .iter()
+                .all(|value| value.is_finite() && (0.0..=1.0).contains(value))
+        {
+            let r = (floats[0] * 255.0).round() as u8;
+            let g = (floats[1] * 255.0).round() as u8;
+            let b = (floats[2] * 255.0).round() as u8;
+            return Some(format!("#{r:02x}{g:02x}{b:02x}"));
+        }
+    }
+    if let Ok(output) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "accent-color"])
+        .output()
+        && output.status.success()
+    {
+        let raw = String::from_utf8_lossy(&output.stdout);
+        let name = raw.trim().trim_matches('\'');
+        let hex = match name {
+            "blue" => Some("#3584e4"),
+            "teal" => Some("#2190a4"),
+            "green" => Some("#3a944a"),
+            "yellow" => Some("#c88800"),
+            "orange" => Some("#ed5b00"),
+            "red" => Some("#e62d42"),
+            "pink" => Some("#d56199"),
+            "purple" => Some("#9141ac"),
+            "slate" => Some("#6f8396"),
+            _ => None,
+        };
+        if let Some(hex) = hex {
+            return Some(hex.to_string());
+        }
+    }
+    if let Some(config_dir) = dirs::config_dir()
+        && let Ok(content) = fs::read_to_string(config_dir.join("kdeglobals"))
+    {
+        for line in content.lines() {
+            if let Some(rest) = line.trim().strip_prefix("AccentColor=") {
+                let parts: Vec<u8> = rest
+                    .split(',')
+                    .filter_map(|p| p.trim().parse::<u8>().ok())
+                    .collect();
+                if parts.len() >= 3 {
+                    return Some(format!("#{:02x}{:02x}{:02x}", parts[0], parts[1], parts[2]));
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "android")]
+fn read_system_accent_color() -> Option<String> {
+    crate::android::system_accent_color()
+}
+
+#[cfg(not(any(
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "linux",
+    target_os = "android"
+)))]
+fn read_system_accent_color() -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn windows_accent_change_subclass_proc(
+    hwnd: winapi::shared::windef::HWND,
+    message: winapi::shared::minwindef::UINT,
+    wparam: winapi::shared::minwindef::WPARAM,
+    lparam: winapi::shared::minwindef::LPARAM,
+    subclass_id: winapi::shared::basetsd::UINT_PTR,
+    _ref_data: winapi::shared::basetsd::DWORD_PTR,
+) -> winapi::shared::minwindef::LRESULT {
+    use winapi::um::{
+        commctrl::{DefSubclassProc, RemoveWindowSubclass},
+        winuser::{WM_NCDESTROY, WM_SETTINGCHANGE},
+    };
+
+    const WM_DWMCOLORIZATIONCOLORCHANGED: u32 = 0x0320;
+
+    if message == WM_NCDESTROY {
+        unsafe {
+            RemoveWindowSubclass(hwnd, Some(windows_accent_change_subclass_proc), subclass_id);
+        }
+        return unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    }
+
+    if (message == WM_DWMCOLORIZATIONCOLORCHANGED || message == WM_SETTINGCHANGE)
+        && let Some(app) = SYSTEM_ACCENT_APP_HANDLE.get().cloned()
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            let color = read_system_accent_color();
+            let _ = app.emit(SYSTEM_ACCENT_CHANGED_EVENT, color);
+        });
+    }
+
+    unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+}
+
+#[cfg(target_os = "windows")]
+fn install_windows_accent_change_listener(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+) -> Result<(), String> {
+    use winapi::{shared::windef::HWND, um::commctrl::SetWindowSubclass};
+
+    const ACCENT_SUBCLASS_ID: usize = 0x4345_4C47;
+    let _ = SYSTEM_ACCENT_APP_HANDLE.set(app.clone());
+    let hwnd = window
+        .hwnd()
+        .map_err(|error| format!("failed to get the Windows window handle: {error}"))?
+        .0 as HWND;
+    let installed = unsafe {
+        SetWindowSubclass(
+            hwnd,
+            Some(windows_accent_change_subclass_proc),
+            ACCENT_SUBCLASS_ID,
+            0,
+        )
+    };
+    if installed == 0 {
+        Err("failed to install the Windows system accent change listener".into())
+    } else {
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn get_system_accent_color() -> Result<Option<String>, String> {
+    run_blocking(read_system_accent_color).await
+}
+
+#[tauri::command]
+async fn set_catalog_offline(offline: bool) {
     everest::set_catalog_offline(offline);
 }
 
 #[tauri::command]
-fn is_catalog_offline() -> bool {
+async fn is_catalog_offline() -> bool {
     everest::is_catalog_offline()
 }
 
 #[tauri::command]
-fn is_mod_catalog_downloading() -> bool {
+async fn is_mod_catalog_downloading() -> bool {
     everest::is_catalog_downloading()
 }
 
 #[tauri::command]
-fn is_using_cache() -> bool {
+async fn is_using_cache() -> bool {
     everest::is_using_cache()
 }
 
 #[tauri::command]
-fn configure_mod_cache(ttl_seconds: u64) {
+async fn configure_mod_cache(ttl_seconds: u64) {
     everest::set_mod_cache_ttl(ttl_seconds);
 }
 
@@ -6010,445 +6564,527 @@ async fn get_mod_cache_status() -> Result<everest::ModCacheStatus, String> {
 }
 
 #[tauri::command]
-fn show_log_window() -> Result<(), String> {
-    let path = crate::logging::path();
-    #[cfg(windows)]
-    let result = match open::that(path) {
-        Ok(()) => Ok(()),
-        Err(default_error) => std::process::Command::new("notepad.exe")
-            .arg(path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|notepad_error| {
-                format!(
-                    "default opener failed: {default_error}; Notepad fallback failed: {notepad_error}"
-                )
-            }),
-    };
-    #[cfg(not(windows))]
-    let result = open::that(path).map_err(|error| error.to_string());
-
-    result.map_err(|error| {
-        let message = format!("Failed to open CeleMod log {}: {error}", path.display());
-        crate::logging::error(format_args!("{message}"));
-        message
-    })
-}
-
-#[tauri::command]
-fn write_frontend_log(level: String, message: String) {
-    crate::logging::frontend(&level, &message);
-}
-
-#[cfg(all(windows, not(debug_assertions)))]
-fn initialize_windows_console() {
-    unsafe {
-        use winapi::um::{
-            consoleapi::AllocConsole,
-            winuser::{SW_HIDE, ShowWindow},
+async fn show_log_window() -> Result<(), String> {
+    run_blocking_result(|| {
+        let path = crate::logging::path();
+        #[cfg(windows)]
+        let result = match open::that(path) {
+            Ok(()) => Ok(()),
+            Err(default_error) => std::process::Command::new("notepad.exe")
+                .arg(path)
+                .spawn()
+                .map(|_| ())
+                .map_err(|notepad_error| {
+                    format!(
+                        "default opener failed: {default_error}; Notepad fallback failed: {notepad_error}"
+                    )
+                }),
         };
+        #[cfg(not(windows))]
+        let result = open::that(path).map_err(|error| error.to_string());
 
-        if AllocConsole() != 0 {
-            ShowWindow(winapi::um::wincon::GetConsoleWindow(), SW_HIDE);
+        result.map_err(|error| {
+            let message = format!("Failed to open CeleMod log {}: {error}", path.display());
+            crate::logging::error(format_args!("{message}"));
+            message
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn write_frontend_log(level: String, message: String) -> Result<(), String> {
+    run_blocking(move || {
+        crate::logging::frontend(&level, &message);
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_database_path() -> Result<String, String> {
+    run_blocking(|| {
+        let Some(home_dir) = dirs::home_dir() else {
+            return "./cele-mod.db".to_string();
+        };
+        let celemod_dir = home_dir.join(".celemod");
+        let new_path = celemod_dir.join("cele-mod.db");
+        let old_cwd_path = Path::new("./cele-mod.db").to_path_buf();
+        let old_parent_path = Path::new("../../cele-mod.db").to_path_buf();
+        let _ = fs::create_dir_all(&celemod_dir);
+        let old_db_path = if old_parent_path.exists() {
+            Some(old_parent_path)
+        } else if old_cwd_path.exists() {
+            Some(old_cwd_path)
+        } else {
+            None
+        };
+        if let Some(old_path) = old_db_path
+            && !new_path.exists()
+            && fs::copy(&old_path, &new_path).is_ok()
+        {
+            let _ = fs::remove_file(old_path);
         }
-    }
+        new_path.to_string_lossy().to_string()
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_database_path() -> String {
-    let Some(home_dir) = dirs::home_dir() else {
-        return "./cele-mod.db".to_string();
-    };
-    let celemod_dir = home_dir.join(".celemod");
-    let new_path = celemod_dir.join("cele-mod.db");
-    let old_cwd_path = Path::new("./cele-mod.db").to_path_buf();
-    let old_parent_path = Path::new("../../cele-mod.db").to_path_buf();
-    let _ = fs::create_dir_all(&celemod_dir);
-    let old_db_path = if old_parent_path.exists() {
-        Some(old_parent_path)
-    } else if old_cwd_path.exists() {
-        Some(old_cwd_path)
-    } else {
-        None
-    };
-    if let Some(old_path) = old_db_path
-        && !new_path.exists()
-        && fs::copy(&old_path, &new_path).is_ok()
-    {
-        let _ = fs::remove_file(old_path);
-    }
-    new_path.to_string_lossy().to_string()
-}
-
-#[tauri::command]
-fn get_installed_mod_ids(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
-        let ids = get_installed_mods_sync(mods_folder_path)
+async fn get_installed_mod_ids(mods_folder_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        get_installed_mods_sync(mods_folder_path)
             .into_iter()
             .map(|item| item.game_banana_id.to_string())
             .collect::<Vec<_>>()
-            .join("\n");
-        send_event(&on_event, vec![serde_json::json!(ids)]);
-    });
+            .join("\n")
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_installed_miaonet(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
-        let installed = get_installed_mods_sync(mods_folder_path)
+async fn get_installed_miaonet(mods_folder_path: String) -> Result<bool, String> {
+    run_blocking(move || {
+        get_installed_mods_sync(mods_folder_path)
             .into_iter()
-            .any(|item| item.name == "MiaoNet");
-        send_event(&on_event, vec![serde_json::json!(installed)]);
-    });
+            .any(|item| item.name == "MiaoNet")
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_installed_mods(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_installed_mods(mods_folder_path: String) -> Result<String, String> {
+    run_blocking(move || {
         let installed = get_installed_mods_sync(mods_folder_path);
-        let payload = serde_json::to_string(&installed).unwrap_or_else(|_| "[]".to_string());
-        send_event(&on_event, vec![serde_json::json!(payload)]);
-    });
+        serde_json::to_string(&installed).unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_invalid_zip_mod_files(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_invalid_zip_mod_files(mods_folder_path: String) -> Result<String, String> {
+    run_blocking(move || {
         let invalid = get_invalid_zip_mod_files_sync(&mods_folder_path);
-        let payload = serde_json::to_string(&invalid).unwrap_or_else(|_| "[]".to_string());
-        send_event(&on_event, vec![serde_json::json!(payload)]);
-    });
+        serde_json::to_string(&invalid).unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn check_all_mod_contents(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn check_all_mod_contents(
+    mods_folder_path: String,
+    on_event: Channel<IpcEvent>,
+) -> Result<(), String> {
+    run_blocking(move || {
         check_all_mod_contents_sync(&mods_folder_path, &mut |progress| {
             if let Ok(payload) = serde_json::to_string(&progress) {
                 send_event(&on_event, vec![serde_json::json!(payload)]);
             }
         });
-    });
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_blacklist_profiles(game_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_blacklist_profiles(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
         let game_path = normalize_game_path_impl(&game_path);
         let profiles = blacklist::get_mod_blacklist_profiles(&game_path);
-        let payload = serde_json::to_string(&profiles).unwrap_or_else(|_| "[]".to_string());
-        send_event(&on_event, vec![serde_json::json!(payload)]);
-    });
+        serde_json::to_string(&profiles).unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_blacklist_profile_count(game_path: String) -> usize {
-    let game_path = normalize_game_path_impl(&game_path);
-    blacklist::get_blacklist_profile_count(&game_path)
+async fn get_blacklist_profile_count(game_path: String) -> Result<usize, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        blacklist::get_blacklist_profile_count(&game_path)
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_direct_blacklist_profile(game_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_direct_blacklist_profile(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
         let game_path = normalize_game_path_impl(&game_path);
         let profile = blacklist::get_direct_blacklist_profile(&game_path);
-        let payload = profile
+        profile
             .and_then(|profile| serde_json::to_string(&profile).map_err(Into::into))
-            .unwrap_or_default();
-        send_event(&on_event, vec![serde_json::json!(payload)]);
-    });
+            .unwrap_or_default()
+    })
+    .await
 }
 
 #[tauri::command]
-fn switch_direct_blacklist(game_path: String, mod_files: String, enabled: bool) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let mod_files: Vec<String> = match serde_json::from_str(&mod_files) {
-        Ok(value) => value,
-        Err(error) => return logged_error(format!("Failed to parse Mod files: {error}")),
-    };
-    match blacklist::switch_direct_blacklist(&game_path, &mod_files, enabled) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to update blacklist.txt: {error}")),
-    }
+async fn switch_direct_blacklist(
+    game_path: String,
+    mod_files: String,
+    enabled: bool,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let mod_files: Vec<String> = match serde_json::from_str(&mod_files) {
+            Ok(value) => value,
+            Err(error) => return logged_error(format!("Failed to parse Mod files: {error}")),
+        };
+        match blacklist::switch_direct_blacklist(&game_path, &mod_files, enabled) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to update blacklist.txt: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn update_blacklist_mod_file(
+async fn update_blacklist_mod_file(
     game_path: String,
     mod_name: String,
     old_file: String,
     new_file: String,
     profile_enabled: bool,
     always_on_mods: String,
-) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
-        Ok(value) => value,
-        Err(error) => {
-            return logged_error(format!("Failed to parse always-on Mods: {error}"));
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse always-on Mods: {error}"));
+            }
+        };
+        match blacklist::update_blacklist_mod_file(
+            &game_path,
+            &mod_name,
+            &old_file,
+            &new_file,
+            profile_enabled,
+            &always_on_mods,
+        ) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to update blacklist Mod file: {error}")),
         }
-    };
-    match blacklist::update_blacklist_mod_file(
-        &game_path,
-        &mod_name,
-        &old_file,
-        &new_file,
-        profile_enabled,
-        &always_on_mods,
-    ) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to update blacklist Mod file: {error}")),
-    }
+    })
+    .await
 }
 
 #[tauri::command]
-fn apply_mod_profiles(game_path: String, profile_names: String, always_on_mods: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let profile_names: Vec<String> = match serde_json::from_str(&profile_names) {
-        Ok(value) => value,
-        Err(error) => return logged_error(format!("Failed to parse profile names: {error}")),
-    };
-    let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
-        Ok(value) => value,
-        Err(error) => {
-            return logged_error(format!("Failed to parse always-on Mods: {error}"));
+async fn apply_mod_profiles(
+    game_path: String,
+    profile_names: String,
+    always_on_mods: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let profile_names: Vec<String> = match serde_json::from_str(&profile_names) {
+            Ok(value) => value,
+            Err(error) => return logged_error(format!("Failed to parse profile names: {error}")),
+        };
+        let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse always-on Mods: {error}"));
+            }
+        };
+        match blacklist::apply_mod_blacklist_profiles(&game_path, &profile_names, &always_on_mods) {
+            Ok(_) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to apply profiles: {error}")),
         }
-    };
-    match blacklist::apply_mod_blacklist_profiles(&game_path, &profile_names, &always_on_mods) {
-        Ok(_) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to apply profiles: {error}")),
-    }
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_active_profile_mods(game_path: String, always_on_mods: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
-        Ok(value) => value,
-        Err(error) => {
-            return logged_error(format!("Failed to parse always-on Mods: {error}"));
-        }
-    };
-    serde_json::to_string(&blacklist::get_active_profile_mods(
-        &game_path,
-        &always_on_mods,
-    ))
-    .unwrap_or_else(|_| "[]".to_string())
+async fn get_active_profile_mods(
+    game_path: String,
+    always_on_mods: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse always-on Mods: {error}"));
+            }
+        };
+        serde_json::to_string(&blacklist::get_active_profile_mods(
+            &game_path,
+            &always_on_mods,
+        ))
+        .unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn switch_mod_profile_mods(
+async fn switch_mod_profile_mods(
     game_path: String,
     profile_name: String,
     mod_names: String,
     enabled: bool,
-) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let mod_names: Vec<String> = match serde_json::from_str(&mod_names) {
-        Ok(value) => value,
-        Err(error) => return logged_error(format!("Failed to parse Mod names: {error}")),
-    };
-    match blacklist::switch_mod_profile_mods(&game_path, &profile_name, &mod_names, enabled) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to update profile: {error}")),
-    }
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let mod_names: Vec<String> = match serde_json::from_str(&mod_names) {
+            Ok(value) => value,
+            Err(error) => return logged_error(format!("Failed to parse Mod names: {error}")),
+        };
+        match blacklist::switch_mod_profile_mods(&game_path, &profile_name, &mod_names, enabled) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to update profile: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn resolve_duplicate_mod_files(
+async fn resolve_duplicate_mod_files(
     game_path: String,
     mod_name: String,
     keep_file: String,
     disabled_files: String,
     profile_enabled: bool,
     profile_name: String,
-) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let disabled_files: Vec<String> = match serde_json::from_str(&disabled_files) {
-        Ok(value) => value,
-        Err(error) => {
-            return logged_error(format!("Failed to parse duplicate Mod files: {error}"));
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let disabled_files: Vec<String> = match serde_json::from_str(&disabled_files) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse duplicate Mod files: {error}"));
+            }
+        };
+        let profile_name = profile_name.trim();
+        let profile = (profile_enabled && !profile_name.is_empty()).then_some(profile_name);
+        match blacklist::resolve_duplicate_mod_files(
+            &game_path,
+            &mod_name,
+            &keep_file,
+            &disabled_files,
+            profile,
+        ) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to resolve duplicate Mod files: {error}")),
         }
-    };
-    let profile_name = profile_name.trim();
-    let profile = (profile_enabled && !profile_name.is_empty()).then_some(profile_name);
-    match blacklist::resolve_duplicate_mod_files(
-        &game_path,
-        &mod_name,
-        &keep_file,
-        &disabled_files,
-        profile,
-    ) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to resolve duplicate Mod files: {error}")),
-    }
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_current_profiles(game_path: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    serde_json::to_string(&blacklist::get_current_profiles(&game_path))
-        .unwrap_or_else(|_| "[]".to_string())
+async fn get_current_profiles(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        serde_json::to_string(&blacklist::get_current_profiles(&game_path))
+            .unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_olympus_presets(game_path: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::get_olympus_presets(&game_path) {
-        Ok(profiles) => serde_json::to_string(&profiles).unwrap_or_else(|_| "[]".to_string()),
-        Err(error) => {
-            logged_error(format!("Failed to load Olympus presets: {error}"));
-            "[]".to_string()
+async fn get_olympus_presets(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::get_olympus_presets(&game_path) {
+            Ok(profiles) => serde_json::to_string(&profiles).unwrap_or_else(|_| "[]".to_string()),
+            Err(error) => {
+                logged_error(format!("Failed to load Olympus presets: {error}"));
+                "[]".to_string()
+            }
         }
-    }
+    })
+    .await
 }
 
 #[tauri::command]
-fn preview_olympus_profiles(game_path: String, profile_names: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let profile_names: Vec<String> = match serde_json::from_str(&profile_names) {
-        Ok(value) => value,
-        Err(error) => {
-            return logged_error(format!("Failed to parse Olympus profile names: {error}"));
+async fn preview_olympus_profiles(
+    game_path: String,
+    profile_names: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let profile_names: Vec<String> = match serde_json::from_str(&profile_names) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse Olympus profile names: {error}"));
+            }
+        };
+        match blacklist::preview_olympus_profiles(&game_path, &profile_names) {
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
+            Err(error) => logged_error(format!("Failed to preview Olympus presets: {error}")),
         }
-    };
-    match blacklist::preview_olympus_profiles(&game_path, &profile_names) {
-        Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
-        Err(error) => logged_error(format!("Failed to preview Olympus presets: {error}")),
-    }
+    })
+    .await
 }
 
 #[tauri::command]
-fn preview_mod_profiles_json(game_path: String, contents: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::preview_mod_profiles_json(&game_path, &contents) {
-        Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
-        Err(error) => logged_error(format!("Failed to preview profiles: {error}")),
-    }
+async fn preview_mod_profiles_json(game_path: String, contents: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::preview_mod_profiles_json(&game_path, &contents) {
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
+            Err(error) => logged_error(format!("Failed to preview profiles: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn preview_mod_profiles(game_path: String, source_path: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::preview_mod_profiles(&game_path, &source_path) {
-        Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
-        Err(error) => logged_error(format!("Failed to preview profiles: {error}")),
-    }
+async fn preview_mod_profiles(game_path: String, source_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::preview_mod_profiles(&game_path, &source_path) {
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
+            Err(error) => logged_error(format!("Failed to preview profiles: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn commit_mod_profiles(game_path: String, profiles: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let profiles = match serde_json::from_str::<Vec<blacklist::ModBlacklistProfile>>(&profiles) {
-        Ok(value) => value,
-        Err(error) => return logged_error(format!("Failed to parse profiles: {error}")),
-    };
-    match blacklist::commit_profile_import(&game_path, profiles) {
-        Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
-        Err(error) => logged_error(format!("Failed to import profiles: {error}")),
-    }
+async fn commit_mod_profiles(game_path: String, profiles: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let profiles = match serde_json::from_str::<Vec<blacklist::ModBlacklistProfile>>(&profiles)
+        {
+            Ok(value) => value,
+            Err(error) => return logged_error(format!("Failed to parse profiles: {error}")),
+        };
+        match blacklist::commit_profile_import(&game_path, profiles) {
+            Ok(result) => serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string()),
+            Err(error) => logged_error(format!("Failed to import profiles: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn export_mod_profile(
+async fn export_mod_profile(
     game_path: String,
     profile_name: String,
     destination: String,
     enabled_mods: Option<String>,
     auto_deps: bool,
-) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    let enabled_mods = match enabled_mods {
-        Some(value) => match serde_json::from_str::<Vec<String>>(&value) {
-            Ok(value) => Some(value),
-            Err(error) => {
-                return logged_error(format!("Failed to parse exported Mod names: {error}"));
-            }
-        },
-        None => None,
-    };
-    match blacklist::export_mod_profile(
-        &game_path,
-        &profile_name,
-        &destination,
-        enabled_mods,
-        auto_deps,
-    ) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to export profile: {error}")),
-    }
-}
-
-#[tauri::command]
-fn expand_mod_profile_dependencies(game_path: String, profile_name: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::expand_mod_profile_dependencies(&game_path, &profile_name) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to expand profile dependencies: {error}")),
-    }
-}
-
-#[tauri::command]
-fn new_mod_blacklist_profile(game_path: String, profile_name: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::new_mod_blacklist_profile(&game_path, &profile_name) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to create blacklist profile: {error}")),
-    }
-}
-
-#[tauri::command]
-fn rename_mod_blacklist_profile(game_path: String, old_name: String, new_name: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::rename_mod_blacklist_profile(&game_path, &old_name, &new_name) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to rename profile: {error}")),
-    }
-}
-
-#[tauri::command]
-fn get_current_profile(game_path: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    blacklist::get_current_profile(&game_path)
-        .unwrap_or_else(|error| logged_error(format!("Failed to get current profile: {error}")))
-}
-
-#[tauri::command]
-fn remove_mod_blacklist_profile(game_path: String, profile_name: String) -> String {
-    let game_path = normalize_game_path_impl(&game_path);
-    match blacklist::remove_mod_blacklist_profile(&game_path, &profile_name) {
-        Ok(()) => "Success".to_string(),
-        Err(error) => logged_error(format!("Failed to remove profile: {error}")),
-    }
-}
-
-#[tauri::command]
-fn get_mod_update(name: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
-        let data = match get_mod_cached_new() {
-            Ok(mods) => mods
-                .get(&name)
-                .map(|item| {
-                    (
-                        item.game_banana_file_id.to_string(),
-                        item.version.clone(),
-                        item.download_url.clone(),
-                    )
-                })
-                .and_then(|value| serde_json::to_string(&value).ok())
-                .unwrap_or_default(),
-            Err(error) => {
-                logged_error(format!("Failed to get update info for {name}: {error:#}"));
-                String::new()
-            }
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let enabled_mods = match enabled_mods {
+            Some(value) => match serde_json::from_str::<Vec<String>>(&value) {
+                Ok(value) => Some(value),
+                Err(error) => {
+                    return logged_error(format!("Failed to parse exported Mod names: {error}"));
+                }
+            },
+            None => None,
         };
-        send_event(&on_event, vec![serde_json::json!(data)]);
-    });
+        match blacklist::export_mod_profile(
+            &game_path,
+            &profile_name,
+            &destination,
+            enabled_mods,
+            auto_deps,
+        ) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to export profile: {error}")),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_mod_latest_info(on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn expand_mod_profile_dependencies(
+    game_path: String,
+    profile_name: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::expand_mod_profile_dependencies(&game_path, &profile_name) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to expand profile dependencies: {error}")),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+async fn new_mod_blacklist_profile(
+    game_path: String,
+    profile_name: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::new_mod_blacklist_profile(&game_path, &profile_name) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to create blacklist profile: {error}")),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+async fn rename_mod_blacklist_profile(
+    game_path: String,
+    old_name: String,
+    new_name: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::rename_mod_blacklist_profile(&game_path, &old_name, &new_name) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to rename profile: {error}")),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_current_profile(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        blacklist::get_current_profile(&game_path)
+            .unwrap_or_else(|error| logged_error(format!("Failed to get current profile: {error}")))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn remove_mod_blacklist_profile(
+    game_path: String,
+    profile_name: String,
+) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        match blacklist::remove_mod_blacklist_profile(&game_path, &profile_name) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to remove profile: {error}")),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_mod_update(name: String) -> Result<String, String> {
+    run_blocking(move || match get_mod_cached_new() {
+        Ok(mods) => mods
+            .get(&name)
+            .map(|item| {
+                (
+                    item.game_banana_file_id.to_string(),
+                    item.version.clone(),
+                    item.download_url.clone(),
+                )
+            })
+            .and_then(|value| serde_json::to_string(&value).ok())
+            .unwrap_or_default(),
+        Err(error) => {
+            logged_error(format!("Failed to get update info for {name}: {error:#}"));
+            String::new()
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_mod_latest_info() -> Result<String, String> {
+    run_blocking(|| {
         let values: Vec<(String, String, String, String, Vec<String>)> = match get_mod_cached_new()
         {
             Ok(mods) => mods
@@ -6468,9 +7104,9 @@ fn get_mod_latest_info(on_event: Channel<IpcEvent>) {
                 Vec::new()
             }
         };
-        let data = serde_json::to_string(&values).unwrap_or_else(|_| "[]".to_string());
-        send_event(&on_event, vec![serde_json::json!(data)]);
-    });
+        serde_json::to_string(&values).unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
 }
 
 /// Hashes the archives of a `Mods` folder, keyed by file name.
@@ -6511,22 +7147,25 @@ fn mod_archive_hashes_sync(mods_folder_path: &str) -> HashMap<String, String> {
 }
 
 #[tauri::command]
-fn get_mod_archive_hashes(mods_folder_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_mod_archive_hashes(mods_folder_path: String) -> Result<String, String> {
+    run_blocking(move || {
         let hashes = mod_archive_hashes_sync(&mods_folder_path);
-        let data = serde_json::to_string(&hashes).unwrap_or_else(|_| "{}".to_string());
-        send_event(&on_event, vec![serde_json::json!(data)]);
-    });
+        serde_json::to_string(&hashes).unwrap_or_else(|_| "{}".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
-fn rm_mod(mods_folder_path: String, mod_name: String) -> Result<(), String> {
-    rm_mod_sync(&mods_folder_path, &mod_name).map_err(|error| format!("{error:#}"))
+async fn rm_mod(mods_folder_path: String, mod_name: String) -> Result<(), String> {
+    run_blocking_result(move || {
+        rm_mod_sync(&mods_folder_path, &mod_name).map_err(|error| format!("{error:#}"))
+    })
+    .await
 }
 
 #[tauri::command]
-fn delete_mods(game_path: String, mod_names: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn delete_mods(game_path: String, mod_names: String) -> Result<String, String> {
+    run_blocking(move || {
         let game_path = normalize_game_path_impl(&game_path);
         let mods_folder_path = Path::new(&game_path)
             .join("Mods")
@@ -6535,9 +7174,7 @@ fn delete_mods(game_path: String, mod_names: String, on_event: Channel<IpcEvent>
         let names: Vec<String> = match serde_json::from_str(&mod_names) {
             Ok(names) => names,
             Err(error) => {
-                let error = logged_error(format!("Failed to parse Mods to remove: {error}"));
-                send_event(&on_event, vec![serde_json::json!(error)]);
-                return;
+                return logged_error(format!("Failed to parse Mods to remove: {error}"));
             }
         };
         let failed = names
@@ -6548,50 +7185,45 @@ fn delete_mods(game_path: String, mod_names: String, on_event: Channel<IpcEvent>
                     .map(|error| format!("{name}: {error}"))
             })
             .collect::<Vec<_>>();
-        let result = if failed.is_empty() {
+        if failed.is_empty() {
             "Success".to_string()
         } else {
             logged_error(format!("Failed to remove some Mods: {}", failed.join(", ")))
-        };
-        send_event(&on_event, vec![serde_json::json!(result)]);
-    });
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-fn delete_mod_files(mods_folder_path: String, file_names: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn delete_mod_files(mods_folder_path: String, file_names: String) -> Result<String, String> {
+    run_blocking(move || {
         let names: Vec<String> = match serde_json::from_str(&file_names) {
             Ok(names) => names,
             Err(error) => {
-                let error = logged_error(format!("Failed to parse Mod files to remove: {error}"));
-                send_event(&on_event, vec![serde_json::json!(error)]);
-                return;
+                return logged_error(format!("Failed to parse Mod files to remove: {error}"));
             }
         };
-        let result = delete_mod_files_sync(&mods_folder_path, &names)
+        delete_mod_files_sync(&mods_folder_path, &names)
             .map(|_| "Success".to_string())
-            .unwrap_or_else(|error| logged_error(format!("Failed to remove some files: {error}")));
-        send_event(&on_event, vec![serde_json::json!(result)]);
-    });
+            .unwrap_or_else(|error| logged_error(format!("Failed to remove some files: {error}")))
+    })
+    .await
 }
 
 #[tauri::command]
-fn get_everest_version(game_path: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn get_everest_version(game_path: String) -> Result<(String, bool), String> {
+    run_blocking(move || {
         let game_path = normalize_game_path_impl(&game_path);
-        let (version, is_ultra) = if is_test_mode() {
+        if is_test_mode() {
             ("4000".to_string(), false)
         } else {
             let version = everest::get_everest_version(&game_path)
                 .map(|value| value.to_string())
                 .unwrap_or_default();
             (version, everest::is_everest_ultra(Path::new(&game_path)))
-        };
-        send_event(
-            &on_event,
-            vec![serde_json::json!(version), serde_json::json!(is_ultra)],
-        );
-    });
+        }
+    })
+    .await
 }
 
 fn new_keyboard_input_enabled(content: &str) -> bool {
@@ -6625,22 +7257,29 @@ fn without_new_keyboard_input_enabled(content: &str) -> String {
 }
 
 #[tauri::command]
-fn has_new_keyboard_input_enabled(game_path: String) -> bool {
-    let game_path = normalize_game_path_impl(&game_path);
-    fs::read_to_string(Path::new(&game_path).join("everest-env.txt"))
-        .is_ok_and(|content| new_keyboard_input_enabled(&content))
+async fn has_new_keyboard_input_enabled(game_path: String) -> Result<bool, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        fs::read_to_string(Path::new(&game_path).join("everest-env.txt"))
+            .is_ok_and(|content| new_keyboard_input_enabled(&content))
+    })
+    .await
 }
 
 #[tauri::command]
-fn remove_new_keyboard_input(game_path: String) -> Result<(), String> {
-    let game_path = normalize_game_path_impl(&game_path);
-    let path = Path::new(&game_path).join("everest-env.txt");
-    let content = match fs::read_to_string(&path) {
-        Ok(content) => content,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.to_string()),
-    };
-    fs::write(path, without_new_keyboard_input_enabled(&content)).map_err(|error| error.to_string())
+async fn remove_new_keyboard_input(game_path: String) -> Result<(), String> {
+    run_blocking_result(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let path = Path::new(&game_path).join("everest-env.txt");
+        let content = match fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error.to_string()),
+        };
+        fs::write(path, without_new_keyboard_input_enabled(&content))
+            .map_err(|error| error.to_string())
+    })
+    .await
 }
 
 /// A file the install has to replace was still open in another process. The raw
@@ -6679,8 +7318,12 @@ fn with_installer_crash_hint(message: String) -> String {
 }
 
 #[tauri::command]
-fn download_and_install_everest(game_path: String, url: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn download_and_install_everest(
+    game_path: String,
+    url: String,
+    on_event: Channel<IpcEvent>,
+) -> Result<(), String> {
+    run_blocking(move || {
         if is_test_mode() {
             send_event(
                 &on_event,
@@ -6725,11 +7368,12 @@ fn download_and_install_everest(game_path: String, url: String, on_event: Channe
                 );
             }
         }
-    });
+    })
+    .await
 }
 
 #[tauri::command]
-fn download_and_install_crash_mod_fix(
+async fn download_and_install_crash_mod_fix(
     game_path: String,
     mod_name: String,
     affected_versions: String,
@@ -6737,8 +7381,8 @@ fn download_and_install_crash_mod_fix(
     url: String,
     sha256: String,
     on_event: Channel<IpcEvent>,
-) {
-    std::thread::spawn(move || {
+) -> Result<(), String> {
+    run_blocking(move || {
         if is_test_mode() {
             send_event(
                 &on_event,
@@ -6783,11 +7427,12 @@ fn download_and_install_crash_mod_fix(
                 );
             }
         }
-    });
+    })
+    .await
 }
 
 #[tauri::command]
-fn install_local_packages(
+async fn install_local_packages(
     game_path: String,
     package_paths: String,
     auto_disable_new_mods: bool,
@@ -6795,8 +7440,8 @@ fn install_local_packages(
     current_profile_name: String,
     always_on_mods: String,
     on_event: Channel<IpcEvent>,
-) {
-    std::thread::spawn(move || {
+) -> Result<(), String> {
+    run_blocking(move || {
         let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
             Ok(mods) => mods,
             Err(error) => {
@@ -6942,13 +7587,14 @@ fn install_local_packages(
                 serde_json::json!(serde_json::to_string(&results).unwrap()),
             ],
         );
-    });
+    })
+    .await
 }
 
 // Tauri deserializes these separate fields; combining them would break the existing IPC protocol.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-fn download_mod_batch(
+async fn download_mod_batch(
     roots: String,
     mods_dir: String,
     download_type_defaults: String,
@@ -6959,7 +7605,7 @@ fn download_mod_batch(
     use_cn_proxy: bool,
     multi_thread: bool,
     mirror: Option<String>,
-) {
+) -> Result<(), String> {
     let roots = match serde_json::from_str::<Vec<(String, String)>>(&roots) {
         Ok(roots) if !roots.is_empty() => roots,
         Ok(_) => {
@@ -6970,7 +7616,7 @@ fn download_mod_batch(
                 "No Mods to download".to_string(),
                 &on_event,
             );
-            return;
+            return Ok(());
         }
         Err(error) => {
             emit_download_failure(
@@ -6980,7 +7626,7 @@ fn download_mod_batch(
                 format!("Invalid Mod download list: {error}"),
                 &on_event,
             );
-            return;
+            return Ok(());
         }
     };
     download_mod_with_roots(
@@ -6994,11 +7640,12 @@ fn download_mod_batch(
         use_cn_proxy,
         multi_thread,
         mirror,
-    );
+    )
+    .await
 }
 
 #[allow(clippy::too_many_arguments)]
-fn download_mod_with_roots(
+async fn download_mod_with_roots(
     roots: Vec<(String, String)>,
     mods_dir: String,
     download_type_defaults: String,
@@ -7009,13 +7656,13 @@ fn download_mod_with_roots(
     use_cn_proxy: bool,
     multi_thread: bool,
     mirror: Option<String>,
-) {
+) -> Result<(), String> {
     let _ = use_cn_proxy;
     let resolved_mirror = mirror
         .as_deref()
         .and_then(DownloadMirror::parse)
         .or_else(|| DownloadMirror::infer_from_urls(roots.iter().map(|(_, url)| url.as_str())));
-    std::thread::spawn(move || {
+    run_blocking(move || {
         let (name, url) = roots.first().cloned().unwrap_or_default();
         let always_on_mods: Vec<String> = match serde_json::from_str(&always_on_mods) {
             Ok(mods) => mods,
@@ -7186,12 +7833,13 @@ fn download_mod_with_roots(
         );
         DOWNLOAD_CANCEL_FLAGS.lock().unwrap().remove(&name);
         DOWNLOAD_PAUSE_FLAGS.lock().unwrap().remove(&name);
-    });
+    })
+    .await
 }
 
 #[tauri::command]
-fn do_self_update(url: String, on_event: Channel<IpcEvent>) {
-    std::thread::spawn(move || {
+async fn do_self_update(url: String, on_event: Channel<IpcEvent>) -> Result<(), String> {
+    run_blocking(move || {
         let tmp = std::env::temp_dir().join(if cfg!(windows) {
             "cele-mod.exe"
         } else {
@@ -7252,7 +7900,8 @@ fn do_self_update(url: String, on_event: Channel<IpcEvent>) {
                 );
             }
         }
-    });
+    })
+    .await
 }
 #[cfg(test)]
 mod miaonet_oauth_tests {
@@ -7631,9 +8280,6 @@ mod legacy_loader_tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(all(windows, not(debug_assertions)))]
-    initialize_windows_console();
-
     let args = std::env::args().collect::<Vec<_>>();
     if args.iter().any(|arg| arg == "--test-mode") {
         TEST_MODE.store(true, Ordering::Relaxed);
@@ -7661,31 +8307,33 @@ pub fn run() {
         env!("VERSION"),
         env!("GIT_HASH")
     ));
-    let startup_game_paths = if is_test_mode() {
-        vec![get_test_game_path()]
-    } else {
-        get_celestes()
-            .iter()
-            .filter_map(|game| game.path.as_ref())
-            .map(|path| normalize_game_path_buf(path))
-            .collect()
-    };
-    for game_path in startup_game_paths {
-        match cleanup_game_mod_download_temp_files(&game_path) {
-            Ok(removed) if removed > 0 => {
-                crate::logging::info(format_args!(
-                    "Removed {removed} stale Mod download temporary file(s)"
-                ));
-            }
-            Ok(_) => {}
-            Err(error) => {
-                crate::logging::error(format_args!(
-                    "Failed to clean stale Mod downloads in {}: {error:#}",
-                    game_path.display()
-                ));
+    std::thread::spawn(|| {
+        let startup_game_paths = if is_test_mode() {
+            vec![get_test_game_path()]
+        } else {
+            get_celestes()
+                .iter()
+                .filter_map(|game| game.path.as_ref())
+                .map(|path| normalize_game_path_buf(path))
+                .collect()
+        };
+        for game_path in startup_game_paths {
+            match cleanup_game_mod_download_temp_files(&game_path) {
+                Ok(removed) if removed > 0 => {
+                    crate::logging::info(format_args!(
+                        "Removed {removed} stale Mod download temporary file(s)"
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    crate::logging::error(format_args!(
+                        "Failed to clean stale Mod downloads in {}: {error:#}",
+                        game_path.display()
+                    ));
+                }
             }
         }
-    }
+    });
     let mut builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     {
@@ -7693,9 +8341,20 @@ pub fn run() {
     }
     #[cfg(desktop)]
     {
+        // Remember the window geometry between launches.  Only the size,
+        // position and maximized flag are restored: visibility and
+        // decorations stay under the app's control.
+        let window_state_flags = tauri_plugin_window_state::StateFlags::SIZE
+            | tauri_plugin_window_state::StateFlags::POSITION
+            | tauri_plugin_window_state::StateFlags::MAXIMIZED;
         builder = builder
             .plugin(tauri_plugin_system_symbols::init())
-            .plugin(tauri_plugin_window_controls::init());
+            .plugin(tauri_plugin_window_controls::init())
+            .plugin(
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(window_state_flags)
+                    .build(),
+            );
     }
     #[cfg(desktop)]
     {
@@ -7707,7 +8366,16 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             #[cfg(any(windows, target_os = "linux"))]
-            app.deep_link().register_all()?;
+            {
+                let register_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = register_handle.deep_link().register_all() {
+                        crate::logging::warn(format_args!(
+                            "Failed to register deep-link schemes: {error}"
+                        ));
+                    }
+                });
+            }
 
             if let Some(urls) = app.deep_link().get_current()? {
                 emit_deep_links(app.handle(), urls);
@@ -7738,8 +8406,27 @@ pub fn run() {
                         "main webview window was not created",
                     )
                 })?;
+                apply_windows_webview_background_color(&window, [19, 19, 19, 255]);
                 install_windows_move_resize_acrylic_workaround(&window)
                     .map_err(std::io::Error::other)?;
+                if let Err(error) = install_windows_accent_change_listener(app.handle(), &window) {
+                    crate::logging::warn(format_args!(
+                        "Failed to watch Windows system accent changes: {error}"
+                    ));
+                }
+            }
+
+            #[cfg(desktop)]
+            {
+                let fallback_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(2500));
+                    if !MAIN_WINDOW_SHOWN.load(Ordering::Acquire)
+                        && let Some(window) = fallback_handle.get_webview_window("main")
+                    {
+                        reveal_main_window(&window);
+                    }
+                });
             }
 
             Ok(())
@@ -7805,6 +8492,10 @@ pub fn run() {
             celemod_version,
             celemod_hash,
             enable_window_controls,
+            show_main_window,
+            set_webview_background_color,
+            set_window_controls_overlay_visible,
+            get_system_accent_color,
             do_self_update,
             start_game_directly,
             check_everest_crash,

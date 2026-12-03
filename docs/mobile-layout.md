@@ -14,7 +14,7 @@
 - Settings, recommendation descriptions, filters and dialogs use the available
   width. The shell and overlays reserve system-bar safe areas. Lists retain
   bounded heights rather than scrolling underneath the bottom bar.
-- `src/celemod-ui/src/styles/android.scss` contains compact overrides, loaded
+- `src/styles/android.scss` contains compact overrides, loaded
   after route/theme styles. Virtual Mod rows own their padding and measured heights;
   adding padding to their viewport can clip the cards.
 

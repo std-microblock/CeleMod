@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "CeleMod",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "identifier": "com.celemod.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "pnpm build",
-    "frontendDist": "../src/celemod-ui/dist"
+    "frontendDist": "../dist"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -22,6 +22,7 @@
         "decorations": true,
         "transparent": false,
         "backgroundColor": [19, 19, 19, 255],
+        "visible": false,
         "resizable": true,
         "dragDropEnabled": true
       }
