@@ -68,6 +68,10 @@ import {
   selectDefaultOrphanNames,
   collectOrphanDependencyNames,
 } from "../stores/manage";
+import {
+  isPinnedToModOptions,
+  toggleModOptionsPin,
+} from "../modOptionsOrder";
 import { rpc } from "../rpc";
 
 type ModListCheck = {
@@ -727,6 +731,7 @@ const ManageTreeNode = ({
     actions.currentEverestVersion,
   );
   const isAlwaysOn = isAlwaysOnPackage(name, nodes, actions.alwaysOnMods);
+  const isPinned = actions.isPinned(name);
   const hasUpdate = actions.updateNames.has(name);
   const displayNames = resolveManageDisplayNames(
     name,
@@ -850,6 +855,16 @@ const ManageTreeNode = ({
                     (dependent) => nodes[dependent]?.enabled,
                   ).length,
                 })}
+              </Badge>
+            )}
+            {isPinned && (
+              <Badge
+                tone="info"
+                title={_i18n.t("取消在 Mod 设置内置顶")}
+                onClick={() => actions.togglePinned(name)}
+              >
+                <Icon name="flag" />
+                {_i18n.t("已置顶")}
               </Badge>
             )}
             {node.duplicateFiles.length > 1 && (
@@ -1018,6 +1033,7 @@ export const Manage = () => {
     setCurrentProfile,
   } = useCurrentBlacklistProfile();
   const [alwaysOnMods, setAlwaysOnMods] = useAlwaysOnMods();
+  const [modOptionsOrder, setModOptionsOrder] = useState<string[]>([]);
   const [comments, setComments] = useModComments();
   const downloadMod = useDownloadStore((state) => state.downloadMod);
   const downloadMods = useDownloadStore((state) => state.downloadMods);
@@ -1114,6 +1130,27 @@ export const Manage = () => {
     if (!gamePath) return;
     void reloadBlacklistState(gamePath).catch(console.error);
   }, [gamePath, profileEnabled]);
+
+  /* Pinned Mods live in Everest's own Mods/modoptionsorder.txt, so the game and
+     CeleMod always agree on the order shown in the Mod Options menu. */
+  useEffect(() => {
+    if (!gamePath) {
+      setModOptionsOrder([]);
+      return;
+    }
+    let canceled = false;
+    rpc
+      .invoke("get_mod_options_order", { gamePath })
+      .then((data: string) => {
+        if (!canceled) setModOptionsOrder(JSON.parse(data));
+      })
+      .catch((error) =>
+        console.error("Failed to read the Mod Options order", error),
+      );
+    return () => {
+      canceled = true;
+    };
+  }, [gamePath]);
 
   useEffect(() => {
     loadModCatalog(cacheTtl).then(setCatalog).catch(console.error);
@@ -2328,10 +2365,27 @@ export const Manage = () => {
       setComment(name, comment) {
         setComments({ ...comments, [name]: comment });
       },
-      isPinned() {
-        return false;
+      isPinned(name) {
+        return isPinnedToModOptions(modOptionsOrder, nodes[name]?.file);
       },
-      togglePinned() {},
+      togglePinned(name) {
+        const file = nodes[name]?.file;
+        if (!file || !gamePath) return;
+        const next = toggleModOptionsPin(modOptionsOrder, file);
+        setModOptionsOrder(next);
+        rpc
+          .invoke("set_mod_options_order", {
+            gamePath,
+            order: JSON.stringify(next),
+          })
+          .then((result: string) => {
+            if (result !== "Success") throw new Error(result);
+          })
+          .catch((error) => {
+            console.error("Failed to write the Mod Options order", error);
+            setModOptionsOrder(modOptionsOrder);
+          });
+      },
       checkOptional,
       fullTree,
       showDetailed,
@@ -2350,6 +2404,7 @@ export const Manage = () => {
       fullByName,
       fullTree,
       gamePath,
+      modOptionsOrder,
       profileEnabled,
       nodes,
       setAlwaysOnMods,

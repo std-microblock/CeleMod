@@ -212,6 +212,11 @@ export interface RpcCommandMap {
     params: { gamePath: string; alwaysOnMods: string };
     result: string;
   };
+  get_mod_options_order: { params: { gamePath: string }; result: string };
+  set_mod_options_order: {
+    params: { gamePath: string; order: string };
+    result: string;
+  };
   switch_mod_profile_mods: {
     params: {
       gamePath: string;

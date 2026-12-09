@@ -751,6 +751,9 @@
   &.tone-accent {
     color: var(--color-primary-text);
   }
+  > .icon {
+    margin-right: 3px;
+  }
 }
 
 .folder-kind-badge {

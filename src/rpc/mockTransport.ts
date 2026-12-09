@@ -609,6 +609,7 @@ export function createMockRpcTransport(
     },
   ];
   let currentProfiles = ["Default"];
+  let modOptionsOrder: string[] = [];
   let directProfile: ModBlacklistProfile = {
     name: "blacklist.txt",
     enabled_mods: installedMods.map((mod) => mod.name),
@@ -871,6 +872,11 @@ export function createMockRpcTransport(
         return JSON.stringify(currentProfiles) as RpcCommandResult<K>;
       case "get_current_profile":
         return (currentProfiles[0] ?? "") as RpcCommandResult<K>;
+      case "get_mod_options_order":
+        return JSON.stringify(modOptionsOrder) as RpcCommandResult<K>;
+      case "set_mod_options_order":
+        modOptionsOrder = JSON.parse(params.order || "[]");
+        return "Success" as RpcCommandResult<K>;
       case "get_olympus_presets":
         return "[]" as RpcCommandResult<K>;
       case "preview_olympus_profiles":
