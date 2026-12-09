@@ -6794,6 +6794,34 @@ async fn apply_mod_profiles(
 }
 
 #[tauri::command]
+async fn get_mod_options_order(game_path: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        serde_json::to_string(&blacklist::get_mod_options_order(&game_path))
+            .unwrap_or_else(|_| "[]".to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_mod_options_order(game_path: String, order: String) -> Result<String, String> {
+    run_blocking(move || {
+        let game_path = normalize_game_path_impl(&game_path);
+        let order: Vec<String> = match serde_json::from_str(&order) {
+            Ok(value) => value,
+            Err(error) => {
+                return logged_error(format!("Failed to parse Mod Options order: {error}"));
+            }
+        };
+        match blacklist::set_mod_options_order(&game_path, &order) {
+            Ok(()) => "Success".to_string(),
+            Err(error) => logged_error(format!("Failed to write Mod Options order: {error}")),
+        }
+    })
+    .await
+}
+
+#[tauri::command]
 async fn get_active_profile_mods(
     game_path: String,
     always_on_mods: String,
@@ -8463,6 +8491,8 @@ pub fn run() {
             switch_direct_blacklist,
             update_blacklist_mod_file,
             apply_mod_profiles,
+            get_mod_options_order,
+            set_mod_options_order,
             get_active_profile_mods,
             switch_mod_profile_mods,
             resolve_duplicate_mod_files,
