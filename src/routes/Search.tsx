@@ -21,6 +21,7 @@ import {
 } from "../api/modCatalog";
 import { enforceEverest } from "../components/EnforceEverestPage";
 import { useAnimatedPresence } from "../components/Motion";
+import { focusFirstNavigationItem, isTextEntryTarget } from "../uiNavigation";
 
 const categoryIdMap: Record<string, number> = {
   Assets: 15655,
@@ -250,7 +251,18 @@ export const Search = () => {
   if (noEverest) return noEverest;
 
   return (
-    <div className="search-page">
+    <div
+      className="search-page"
+      data-nav-scope
+      onKeyDown={(event) => {
+        // 在搜索框里按 ↓ 直接跳到结果列表
+        if (event.key !== "ArrowDown" || !isTextEntryTarget(event.target)) return;
+        if ((event.target as HTMLElement).closest('[role="dialog"], .popup-container'))
+          return;
+        event.preventDefault();
+        focusFirstNavigationItem(event.currentTarget);
+      }}
+    >
       <form
         className="filter"
         onSubmit={(event) => {

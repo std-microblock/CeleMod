@@ -73,6 +73,7 @@ import {
   toggleModOptionsPin,
 } from "../modOptionsOrder";
 import { rpc } from "../rpc";
+import { focusFirstNavigationItem, isTextEntryTarget } from "../uiNavigation";
 
 type ModListCheck = {
   raw: string;
@@ -673,6 +674,32 @@ const MissingDependencyRow = ({
   );
 };
 
+const collectTreeRows = (row: HTMLElement): HTMLElement[] => {
+  const scroll = row.closest(".manage-tree-scroll");
+  if (!scroll) return [];
+  return Array.from(
+    scroll.querySelectorAll<HTMLElement>("[data-nav-tree-row]"),
+  ).filter((item) => item.offsetParent !== null);
+};
+
+const focusTreeRowAt = (row: HTMLElement, index: number) => {
+  const rows = collectTreeRows(row);
+  const target = rows[Math.max(0, Math.min(rows.length - 1, index))];
+  target?.focus();
+};
+
+const focusParentTreeRow = (row: HTMLElement) => {
+  const rows = collectTreeRows(row);
+  const depth = Number(row.dataset.treeDepth ?? 0);
+  const index = rows.indexOf(row);
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    if (Number(rows[cursor].dataset.treeDepth ?? 0) < depth) {
+      rows[cursor].focus();
+      return;
+    }
+  }
+};
+
 const ManageTreeNode = ({
   name,
   depth = 0,
@@ -749,6 +776,52 @@ const ManageTreeNode = ({
     setEditingComment(false);
   };
 
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const row = event.currentTarget;
+    const fromRowItself = event.target === row;
+    // 备注输入框里方向键是挪光标，别拿来切行
+    if (isTextEntryTarget(event.target)) return;
+    // 行里的按钮自己处理回车/空格，别抢
+    if (!fromRowItself && (event.key === "Enter" || event.key === " ")) return;
+    const rows = collectTreeRows(row);
+    const index = rows.indexOf(row);
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        focusTreeRowAt(row, index + 1);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        focusTreeRowAt(row, index - 1);
+        break;
+      case "Home":
+        event.preventDefault();
+        focusTreeRowAt(row, 0);
+        break;
+      case "End":
+        event.preventDefault();
+        focusTreeRowAt(row, rows.length - 1);
+        break;
+      case "ArrowRight":
+        event.preventDefault();
+        if (hasDependencies && !expanded) setExpanded(name, true);
+        else focusTreeRowAt(row, index + 1);
+        break;
+      case "ArrowLeft":
+        event.preventDefault();
+        if (expanded) setExpanded(name, false);
+        else focusParentTreeRow(row);
+        break;
+      case "Enter":
+      case " ":
+        event.preventDefault();
+        actions.switchNodes(name, !node.enabled);
+        break;
+      default:
+        break;
+    }
+  };
+
   return (
     <div className="manage-tree-node">
       <div
@@ -756,6 +829,12 @@ const ManageTreeNode = ({
           menuOpen ? "menu-open" : menuClosing ? "menu-closing" : ""
         }`}
         style={{ "--tree-depth": depth } as React.CSSProperties}
+        tabIndex={0}
+        data-nav-item
+        data-nav-tree-row
+        data-tree-depth={depth}
+        aria-expanded={hasDependencies ? expanded : undefined}
+        onKeyDown={(event) => handleRowKeyDown(event)}
       >
         <span className="tree-connector" />
         <button
@@ -2443,6 +2522,15 @@ export const Manage = () => {
   return (
     <div
       className={`manage-page${profileEnabled ? "" : " profiles-disabled"}${mobileProfilesOpen ? " mobile-profiles-open" : ""}`}
+      data-nav-scope
+      onKeyDown={(event) => {
+        // 在搜索框里按 ↓ 应该走进列表，而不是挪光标
+        if (event.key !== "ArrowDown" || !isTextEntryTarget(event.target)) return;
+        if ((event.target as HTMLElement).closest('[role="dialog"], .popup-container'))
+          return;
+        event.preventDefault();
+        focusFirstNavigationItem(event.currentTarget);
+      }}
     >
       <ManageActionsContext.Provider value={actions}>
         {profileEnabled && (
