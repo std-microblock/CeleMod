@@ -23,6 +23,7 @@ import "./KeyBindings.scss";
 import { detectDesktopPlatform } from "../tauri/window";
 import { AndroidKeyBindings } from "./AndroidKeyBindings";
 import { rpc } from "../rpc";
+import { suspendGamepadNavigation } from "../uiNavigation";
 
 type Device = "keyboard" | "controller" | "mouse";
 type InputMode = "keyboard" | "controller";
@@ -566,6 +567,12 @@ const DesktopKeyBindings = () => {
         },
         [popup],
       );
+
+      useEffect(() => {
+        // 录键期间关掉手柄导航，别让 D-pad 被翻译成方向键翻页
+        suspendGamepadNavigation(true);
+        return () => suspendGamepadNavigation(false);
+      }, []);
 
       useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {

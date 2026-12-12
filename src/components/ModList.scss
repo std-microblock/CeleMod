@@ -304,6 +304,17 @@
     border-color: var(--color-primary-border);
     box-shadow: var(--shadow-elevated);
   }
+
+  &:focus {
+    outline: none;
+  }
+
+  &.is-clickable:focus-visible {
+    border-color: var(--color-primary-border);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    box-shadow: var(--shadow-elevated);
+  }
 }
 
 .multiplayer > .mod {

@@ -46,6 +46,7 @@ import {
   revealMainWindowOnce,
 } from "./tauri/window";
 import { rpc } from "./rpc";
+import { useGamepadNavigation } from "./uiNavigation";
 
 const pages = {
   Search: memo(Search),
@@ -79,6 +80,7 @@ export const useGlobalContext = () => {
 export default function App() {
   useInitializeAppStore();
   createI18NContext();
+  useGamepadNavigation();
 
   const page = useAppStore((state) => state.page);
   const setPage = useAppStore((state) => state.setPage);

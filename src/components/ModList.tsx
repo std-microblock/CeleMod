@@ -28,6 +28,7 @@ import { openSearchModDetail, type ModDetailPayload } from "./ModDetailModal";
 // @ts-ignore
 import celemodIcon from "../resources/Celemod.png";
 import { rpc } from "../rpc";
+import { NAVIGATION_KEYS } from "../uiNavigation";
 
 const processLargeNum = (num: number) => {
   if (num < 1000) return num.toString();
@@ -171,6 +172,11 @@ export const Mod = memo(
     expanded?: boolean;
     modFolder: string;
     isInstalled: boolean;
+    /** 键盘/手柄导航用的序号，给了才进焦点环 */
+    navIndex?: number;
+    activeNavIndex?: number;
+    onNavigate?: (index: number, key: string) => void;
+    onFocusIndex?: (index: number) => void;
   }) => {
     const downloadMod = useDownloadStore((state) => state.downloadMod);
     const [autoDisableNewMods] = useAutoDisableNewMods();
@@ -224,9 +230,35 @@ export const Mod = memo(
     const handleCardClick =
       props.onClick ?? (mod.detail ? openDetail : undefined);
 
+    const navIndex = props.navIndex;
+    const isActive = navIndex !== undefined && navIndex === props.activeNavIndex;
+
     return (
       <div
         onClick={handleCardClick}
+        onKeyDown={
+          navIndex === undefined
+            ? undefined
+            : (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  if (!handleCardClick) return;
+                  event.preventDefault();
+                  event.currentTarget.click();
+                  return;
+                }
+                if (!NAVIGATION_KEYS.includes(event.key)) return;
+                event.preventDefault();
+                props.onNavigate?.(navIndex, event.key);
+              }
+        }
+        onFocus={
+          navIndex === undefined
+            ? undefined
+            : () => props.onFocusIndex?.(navIndex)
+        }
+        tabIndex={navIndex === undefined ? undefined : isActive ? 0 : -1}
+        data-nav-item={navIndex === undefined ? undefined : true}
+        data-nav-index={navIndex}
         className={`mod ${props.expanded ? "expanded" : ""} ${
           handleCardClick ? "is-clickable" : ""
         }`.trim()}
@@ -602,6 +634,65 @@ export const ModList = (props: {
   });
   const virtualRows = rowVirtualizer.getVirtualItems();
 
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activeIndexRef = useRef(0);
+  const pendingFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (activeIndex < props.mods.length) return;
+    activeIndexRef.current = 0;
+    setActiveIndex(0);
+  }, [activeIndex, props.mods.length]);
+
+  const focusCard = useCallback((index: number) => {
+    const element = refList.current?.querySelector<HTMLElement>(
+      `[data-nav-index="${index}"]`,
+    );
+    if (!element) return false;
+    element.focus({ preventScroll: true });
+    return true;
+  }, []);
+
+  const activateIndex = useCallback(
+    (index: number) => {
+      const next = Math.max(0, Math.min(props.mods.length - 1, index));
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      pendingFocusRef.current = true;
+      // 虚拟列表里目标行可能还没渲染，先滚过去，渲染出来再补焦点
+      rowVirtualizer.scrollToIndex(Math.floor(next / columnCount));
+    },
+    [columnCount, props.mods.length, rowVirtualizer],
+  );
+
+  useLayoutEffect(() => {
+    if (!pendingFocusRef.current) return;
+    if (focusCard(activeIndex)) pendingFocusRef.current = false;
+  });
+
+  const trackFocus = useCallback((index: number) => {
+    if (activeIndexRef.current === index) return;
+    activeIndexRef.current = index;
+    setActiveIndex(index);
+  }, []);
+
+  const handleNavigate = useCallback(
+    (index: number, key: string) => {
+      const step = columnCount;
+      const rowStart = Math.floor(index / step) * step;
+      const rowEnd = Math.min(props.mods.length - 1, rowStart + step - 1);
+      if (key === "Home") return activateIndex(0);
+      if (key === "End") return activateIndex(props.mods.length - 1);
+      if (key === "ArrowUp") return activateIndex(index - step);
+      if (key === "ArrowDown") return activateIndex(index + step);
+      if (key === "ArrowLeft")
+        return activateIndex(index === rowStart ? rowEnd : index - 1);
+      if (key === "ArrowRight")
+        return activateIndex(index === rowEnd ? rowStart : index + 1);
+    },
+    [activateIndex, columnCount, props.mods.length],
+  );
+
   useEffect(() => {
     const lastRow = virtualRows.at(-1);
     if (
@@ -752,14 +843,19 @@ export const ModList = (props: {
                   transform: `translateY(${virtualRow.start + GRID_PADDING}px)`,
                 }}
               >
-                {rowMods.map((mod2) => {
+                {rowMods.map((mod2, column) => {
                   const mod = createModInfo(mod2);
+                  const index = startIndex + column;
                   return (
                     <Mod
                       key={`${mod2.gameBananaId ?? mod2.id}-${mod2.name}`}
                       mod={mod}
                       modFolder={props.modFolder}
                       isInstalled={mod.isInstalled}
+                      navIndex={index}
+                      activeNavIndex={activeIndex}
+                      onNavigate={handleNavigate}
+                      onFocusIndex={trackFocus}
                     />
                   );
                 })}
