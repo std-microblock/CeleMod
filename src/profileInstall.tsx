@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 import _i18n from "./i18n";
 import { PopupContext, createPopup } from "./components/Popup";
+import { confirmAndroidDiscouragedMod } from "./components/ModWarningPopup";
+import { normalizeModLookupName } from "./modWarnings";
 import { DownloadTask } from "./components/DownloadList";
 import { loadModCatalog, type CatalogMod } from "./api/modCatalog";
 import type { ModBlacklistProfile, ProfileImportResult } from "./ipc/blacklist";
@@ -459,6 +461,17 @@ const installProfilePlan = async (
   onDone: () => void = () => undefined,
 ) => {
   if (!(await waitForProfileConfirmation(plan))) return false;
+  const downloaded = plan.downloads.map((mod) => mod.name);
+  if (!(await confirmAndroidDiscouragedMod(downloaded, "install"))) {
+    return false;
+  }
+  const downloadedKeys = new Set(downloaded.map(normalizeModLookupName));
+  const enabledOnly = plan.requestedMods.filter(
+    (name) => !downloadedKeys.has(normalizeModLookupName(name)),
+  );
+  if (!(await confirmAndroidDiscouragedMod(enabledOnly, "enable"))) {
+    return false;
+  }
   return new Promise<boolean>((resolve) => {
     createPopup(
       () => (
@@ -569,6 +582,7 @@ export const installSingleMod = async (
     );
   });
   if (!confirmed) return false;
+  if (!(await confirmAndroidDiscouragedMod(mod.name, "install"))) return false;
   const plan: ProfileImportPlan = {
     profiles: [],
     requestedMods: [mod.name],

@@ -652,5 +652,13 @@
   "琥珀金": "Âmbar",
   "钴蓝": "Cobalto",
   "樱花粉": "Flor de cerejeira",
-  "珊瑚橘": "Coral"
+  "珊瑚橘": "Coral",
+  "安卓不推荐": "Não recomendado no Android",
+  "安卓上不推荐安装 Motion Smoothing": "Não é recomendado instalar o Motion Smoothing no Android",
+  "安卓上不推荐启用 Motion Smoothing": "Não é recomendado ativar o Motion Smoothing no Android",
+  "Motion Smoothing 会把游戏内部的渲染分辨率提升到 1080p 并解锁帧率限制，在手机上会大幅降低帧率，导致明显掉帧和卡顿。": "O Motion Smoothing eleva a resolução interna de renderização do jogo para 1080p e remove o limite de quadros. No celular isso reduz bastante a taxa de quadros e causa engasgos visíveis.",
+  "建议保持不安装。仍要继续安装吗？": "Recomendamos não instalar. Instalar mesmo assim?",
+  "建议保持禁用，或者直接卸载。仍要继续启用吗？": "Recomendamos manter desativado ou desinstalar. Ativar mesmo assim?",
+  "仍然安装": "Instalar mesmo assim",
+  "仍然启用": "Ativar mesmo assim"
 }

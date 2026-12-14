@@ -5,6 +5,7 @@ import { Button } from "../components/Button";
 import { enforceEverest } from "../components/EnforceEverestPage";
 import { Icon } from "../components/Icon";
 import { Mod, type ModInfo } from "../components/ModList";
+import { confirmAndroidDiscouragedMod } from "../components/ModWarningPopup";
 import { _functionalMods, _skinMods } from "../resources/RecommendModData";
 import {
   useAutoDisableNewMods,
@@ -12,6 +13,7 @@ import {
   useInstalledMods,
 } from "../states";
 import { useDownloadStore } from "../stores/download";
+import { detectDesktopPlatform } from "../tauri/window";
 import "./RecommendMods.scss";
 import { rpc } from "../rpc";
 
@@ -243,6 +245,7 @@ const HelperModRow = ({
   handler,
   autoDisableNewMods,
   includedInDownloadAll,
+  notRecommendedOnAndroid,
 }: {
   name: string;
   downloadUrl: string;
@@ -251,6 +254,7 @@ const HelperModRow = ({
   handler: DownloadHandler;
   autoDisableNewMods: boolean;
   includedInDownloadAll: boolean;
+  notRecommendedOnAndroid: boolean;
 }) => {
   const downloadMod = useDownloadStore((store) => store.downloadMod);
   const [installedLocally, setInstalledLocally] = useState(installed);
@@ -266,6 +270,7 @@ const HelperModRow = ({
 
   const startDownload = async () => {
     if (isInstalled || downloadActive) return;
+    if (!(await confirmAndroidDiscouragedMod(installName, "install"))) return;
     if (task) {
       if ((task.state === "failed" || task.canceled) && task.source) {
         downloadMod(task.name, task.source, {
@@ -299,6 +304,12 @@ const HelperModRow = ({
       <div className="helper-mod-info">
         <div className="helper-mod-name">
           <span>{name}</span>
+          {notRecommendedOnAndroid ? (
+            <span className="helper-mod-android-warning">
+              <Icon name="warn" />
+              {_i18n.t("安卓不推荐")}
+            </span>
+          ) : null}
           {includedInDownloadAll ? (
             <span className="helper-mod-one-click" title={_i18n.t("下载推荐")}>
               <Icon name="star" />
@@ -357,12 +368,16 @@ export const RecommendMods = () => {
   const { installedMods } = useInstalledMods();
   const [autoDisableNewMods] = useAutoDisableNewMods();
   const [gamePath] = useGamePath();
+  const isAndroid = detectDesktopPlatform() === "android";
   const functionalMods = _functionalMods();
   const skinMods = _skinMods();
   const mapMods = recommendedMaps();
   const visibleFunctionalMods = functionalMods.filter(
     (mod) => !mod.visible || mod.visible(_i18n.currentLang),
   );
+  const isNotRecommendedOnAndroid = (
+    mod: { not_recommended_on_android?: boolean },
+  ) => isAndroid && Boolean(mod.not_recommended_on_android);
   const handlers = useRef<Record<string, DownloadHandler>>({});
   const installedNames = useMemo(
     () => new Set(installedMods.map((mod) => mod.name)),
@@ -421,6 +436,7 @@ export const RecommendMods = () => {
               visibleFunctionalMods
                 .filter((mod) => !isInstalled(mod.download_url))
                 .filter((mod) => !mod.exclude_from_download_all)
+                .filter((mod) => !isNotRecommendedOnAndroid(mod))
                 .forEach((mod) => handlers.current[mod.name]?.download?.());
             }}
           >
@@ -472,7 +488,11 @@ export const RecommendMods = () => {
                 installed={isInstalled(mod.download_url)}
                 handler={(handlers.current[mod.name] ??= {})}
                 autoDisableNewMods={autoDisableNewMods}
-                includedInDownloadAll={!mod.exclude_from_download_all}
+                includedInDownloadAll={
+                  !mod.exclude_from_download_all &&
+                  !isNotRecommendedOnAndroid(mod)
+                }
+                notRecommendedOnAndroid={isNotRecommendedOnAndroid(mod)}
               />
             ))}
           </div>

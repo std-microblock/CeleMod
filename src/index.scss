@@ -841,6 +841,50 @@ textarea,
   margin: 0;
 }
 
+/* Shown on Android before installing or enabling Mods that hurt phone frame
+   rate (Motion Smoothing). */
+.popup-content.android-mod-warning-popup {
+  width: min(440px, 86vw);
+  max-width: none;
+  text-align: left;
+
+  .title {
+    margin-bottom: 12px;
+    font-size: 17px;
+    line-height: 1.4;
+  }
+
+  .content p {
+    margin: 0 0 10px;
+    line-height: 1.6;
+  }
+
+  .content p:last-child {
+    margin-bottom: 0;
+  }
+
+  .buttons {
+    justify-content: flex-end;
+    margin-top: 18px;
+    gap: 8px;
+  }
+
+  .buttons button {
+    min-height: 34px;
+    padding: 0 14px;
+  }
+
+  .android-mod-warning-confirm {
+    border-color: transparent;
+    color: #221a08;
+    background: var(--color-warning);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-warning) 82%, #ffffff);
+    }
+  }
+}
+
 .loading-popup {
   display: flex;
   flex-direction: column;
