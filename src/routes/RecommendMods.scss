@@ -123,12 +123,40 @@
   }
 }
 
+/* On phones a long warning badge (e.g. the English copy) wraps onto its own
+   line instead of truncating the Mod name. */
+html[data-mobile-layout] .helper-mod-name {
+  flex-wrap: wrap;
+  overflow: visible;
+  row-gap: 2px;
+}
+
 .helper-mod-one-click {
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
   color: var(--color-warning);
   font-size: 9px;
+}
+
+/* Android only: the Mod stays listed but is not recommended on phones. */
+.helper-mod-android-warning {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  gap: 3px;
+  white-space: nowrap;
+
+  svg {
+    font-size: 9px;
+  }
 }
 
 .helper-mod-description {

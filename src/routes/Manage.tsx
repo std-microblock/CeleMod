@@ -39,6 +39,7 @@ import { Icon } from "../components/Icon";
 import { Button } from "../components/Button";
 import { Collapse, useAnimatedPresence } from "../components/Motion";
 import { enforceEverest } from "../components/EnforceEverestPage";
+import { confirmAndroidDiscouragedMod } from "../components/ModWarningPopup";
 import { useDownloadStore } from "../stores/download";
 import { createPopup, PopupContext } from "../components/Popup";
 import { ProgressIndicator } from "../components/Progress";
@@ -1477,6 +1478,29 @@ export const Manage = () => {
     ],
   );
 
+  const requestBatchSwitch = useCallback(
+    (
+      names: string[],
+      enabled: boolean,
+      alwaysOnOverride?: readonly string[],
+    ) => {
+      if (!enabled) {
+        batchSwitch(names, enabled, alwaysOnOverride);
+        return;
+      }
+      const requestedNames = new Set(names);
+      const enabling = Object.values(nodes)
+        .filter((node) => requestedNames.has(node.name))
+        .map((node) => node.name);
+      void confirmAndroidDiscouragedMod(enabling, "enable").then(
+        (confirmed) => {
+          if (confirmed) batchSwitch(names, enabled, alwaysOnOverride);
+        },
+      );
+    },
+    [batchSwitch, nodes],
+  );
+
   const promptAlwaysOnDisable = useCallback(
     (names: string[]) => {
       createPopup(() => {
@@ -1542,7 +1566,7 @@ export const Manage = () => {
         if (blocked.length > 0) promptAlwaysOnDisable(blocked);
         return;
       }
-      batchSwitch(collected, enabled);
+      requestBatchSwitch(collected, enabled);
     },
     [
       orphanActionTypes,
@@ -1552,6 +1576,7 @@ export const Manage = () => {
       batchSwitch,
       nodes,
       promptAlwaysOnDisable,
+      requestBatchSwitch,
     ],
   );
 
@@ -1577,7 +1602,7 @@ export const Manage = () => {
               <button
                 className={enabled ? "" : "delete-confirm"}
                 onClick={() => {
-                  batchSwitch(Object.keys(nodes), enabled);
+                  requestBatchSwitch(Object.keys(nodes), enabled);
                   popup.hide();
                 }}
               >
@@ -1588,7 +1613,7 @@ export const Manage = () => {
         );
       });
     },
-    [batchSwitch, nodes, setActionMenuOpen],
+    [nodes, requestBatchSwitch, setActionMenuOpen],
   );
 
   const reloadMods = useCallback(

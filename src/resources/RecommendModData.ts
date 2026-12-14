@@ -6,6 +6,9 @@ export const _functionalMods = () =>
       description: _i18n.t("解锁帧率限制，开启丝滑游戏体验（不会影响手感）"),
       download_url:
         "https://celeste.weg.fan/api/v2/download/mods/MotionSmoothing",
+      // 1080p render target + uncapped FPS is fine on desktop but tanks the
+      // frame rate on phones; the recommended list and install path warn.
+      not_recommended_on_android: true,
     },
     {
       name: "Collab Lobby UI",

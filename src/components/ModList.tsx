@@ -21,6 +21,7 @@ import type { LocalSubmission } from "../api/modCatalog";
 import { useAppStore, useAutoDisableNewMods } from "../states";
 import { useDownloadStore } from "../stores/download";
 import { PopupContext, createPopup } from "./Popup";
+import { confirmAndroidDiscouragedMod } from "./ModWarningPopup";
 import { ProgressIndicator } from "./Progress";
 import { useAnimatedPresence } from "./Motion";
 import { pickDownloadFiles } from "../downloadFiles";
@@ -207,10 +208,15 @@ export const Mod = memo(
         loadFiles: mod.downloadUrl,
         cloudLookup: mod.cloudLookup,
         onDownloadFile: (name, fileSource) => {
-          downloadMod(name, fileSource, {
-            autoDisableNewMods,
-            ownerId: downloadOwnerId,
-          });
+          void confirmAndroidDiscouragedMod(name, "install").then(
+            (confirmed) => {
+              if (!confirmed) return;
+              downloadMod(name, fileSource, {
+                autoDisableNewMods,
+                ownerId: downloadOwnerId,
+              });
+            },
+          );
         },
       });
     }, [
@@ -267,10 +273,15 @@ export const Mod = memo(
               if (props.isInstalled) return;
 
               const down = (name: string, fileid: string) => {
-                downloadMod(name, fileid, {
-                  autoDisableNewMods,
-                  ownerId: downloadOwnerId,
-                });
+                void confirmAndroidDiscouragedMod(name, "install").then(
+                  (confirmed) => {
+                    if (!confirmed) return;
+                    downloadMod(name, fileid, {
+                      autoDisableNewMods,
+                      ownerId: downloadOwnerId,
+                    });
+                  },
+                );
               };
 
               if (downloadTask) {
