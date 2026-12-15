@@ -120,8 +120,8 @@ test("format helpers handle edge cases cleanly", () => {
   expect(formatDetailDate("invalid")).toBe(null);
   expect(formatDetailDate("2025-03-09T12:30:00Z")).toBe("2025-03-09");
   expect(formatEverestVersionLabel("")).toBe(null);
-  expect(formatEverestVersionLabel("5577")).toBe("v5577");
-  expect(formatEverestVersionLabel("v1.5577.0")).toBe("v1.5577.0");
+  expect(formatEverestVersionLabel("5577")).toBe("1.5577.0");
+  expect(formatEverestVersionLabel("v1.5577.0")).toBe("1.5577.0");
 });
 
 const makeNode = (
@@ -153,7 +153,7 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
   expect(everestSatisfied).toEqual({
     kind: "everest",
     state: "healthy",
-    currentVersion: "v5577",
+    currentVersion: "1.5577.0",
     isOutdated: false,
     coveredBy: null,
     navigateModName: null,
@@ -169,7 +169,7 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
   );
   expect(everestCoreSatisfied.kind).toBe("everest");
   expect(everestCoreSatisfied.state).toBe("healthy");
-  expect(everestCoreSatisfied.currentVersion).toBe("v1.5577.0-ultra");
+  expect(everestCoreSatisfied.currentVersion).toBe("1.5577.0");
   expect(everestCoreSatisfied.canDownload).toBe(false);
 
   const everestOutdated = resolveManageDependencyRow(
@@ -180,7 +180,7 @@ test("resolveManageDependencyRow treats Everest and EverestCore as loader depend
   expect(everestOutdated).toEqual({
     kind: "everest",
     state: "version",
-    currentVersion: "v5577",
+    currentVersion: "1.5577.0",
     isOutdated: true,
     coveredBy: null,
     navigateModName: null,

@@ -5,6 +5,7 @@ import {
   extractEverestBuild,
   fetchLatestOfficialEverestStable,
   findRequiredEverestVersion,
+  formatEverestVersion,
   resolveEverestUpdateTarget,
   type OfficialEverestVersion,
 } from "./everestUpdate";
@@ -54,6 +55,18 @@ test("extractEverestBuild parses plain, semver, azure, prefixed, and empty versi
   expect(extractEverestBuild(0)).toBe(0);
   expect(extractEverestBuild(-10)).toBe(0);
   expect(extractEverestBuild("dev")).toBe(0);
+});
+
+test("formatEverestVersion presents build numbers and semver in the canonical 1.<build>.0 form", () => {
+  expect(formatEverestVersion("6722")).toBe("1.6722.0");
+  expect(formatEverestVersion(6722)).toBe("1.6722.0");
+  expect(formatEverestVersion("1.6771.0")).toBe("1.6771.0");
+  expect(formatEverestVersion("v1.6771.0")).toBe("1.6771.0");
+  expect(formatEverestVersion("1.6771.0-ultra")).toBe("1.6771.0");
+  expect(formatEverestVersion("")).toBe("");
+  expect(formatEverestVersion(null)).toBe("");
+  expect(formatEverestVersion(undefined)).toBe("");
+  expect(formatEverestVersion("dev")).toBe("dev");
 });
 
 test("findRequiredEverestVersion picks highest non-optional build from enabled mods", () => {
