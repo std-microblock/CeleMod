@@ -27,6 +27,7 @@ import { useGlobalContext } from "../App";
 import { useEverestInstallState } from "../context/everest";
 import {
   findRequiredEverestVersion,
+  formatEverestVersion,
   useEverestUpdate,
 } from "../api/everestUpdate";
 import { compareVersion } from "../utils";
@@ -2738,10 +2739,10 @@ export const Manage = () => {
                 >
                   {everestTooOld
                     ? _i18n.t("需更新 Everest → {version}", {
-                        version: everestTarget.version,
+                        version: formatEverestVersion(everestTarget.version),
                       })
                     : _i18n.t("Everest 可更新至 {version}", {
-                        version: everestTarget.version,
+                        version: formatEverestVersion(everestTarget.version),
                       })}
                 </button>
               ) : everestTooOld && everestRequirement ? (
@@ -2751,7 +2752,7 @@ export const Manage = () => {
                   onClick={() => ctx.pageController.setPage("Everest")}
                 >
                   {_i18n.t("Everest 版本过低（需 {version}）", {
-                    version: everestRequirement.version,
+                    version: formatEverestVersion(everestRequirement.version),
                   })}
                 </button>
               ) : null}

@@ -20,6 +20,7 @@ import {
   featureVisible,
   useUpdateInfo,
 } from "../api/updateInfo";
+import { formatEverestVersion } from "../api/everestUpdate";
 import { useEverestInstallState } from "../context/everest";
 import { InstallerProgressDetail } from "../components/InstallerProgressDetail";
 import { parseAndroidInstallerProgress } from "../components/installerProgress";
@@ -104,7 +105,7 @@ const VersionList = ({
             className={`version-item${installed ? " installed" : ""}`}
           >
             <div className="version-main">
-              <strong>{item.version}</strong>
+              <strong>{formatEverestVersion(item.version)}</strong>
               <span>{displayDate(item.date)}</span>
             </div>
             <div className="version-meta">
@@ -338,7 +339,9 @@ export const Everest = () => {
                   : _i18n.t("未安装 Everest")}
               </span>
               <strong className="value">
-                {currentEverestVersion || "—"}
+                {currentEverestVersion
+                  ? formatEverestVersion(currentEverestVersion)
+                  : "—"}
                 {currentEverestVersion && currentEverestIsUltra ? (
                   <span className="everest-edition-badge">Ultra</span>
                 ) : null}

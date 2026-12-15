@@ -1,4 +1,7 @@
-import { extractEverestBuild } from "../api/everestUpdate";
+import {
+  extractEverestBuild,
+  formatEverestVersion,
+} from "../api/everestUpdate";
 import type { Content, Credit } from "../api/wegfan";
 import {
   getModPageUrl,
@@ -178,7 +181,7 @@ export interface ResolvedManageDependencyRow {
 export const formatEverestVersionLabel = (version: string): string | null => {
   const trimmed = version.trim();
   if (!trimmed) return null;
-  return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
+  return formatEverestVersion(trimmed) || null;
 };
 
 export const resolveManageDependencyRow = (

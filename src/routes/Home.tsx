@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GameSelector } from "../components/GameSelector";
 import { Icon } from "../components/Icon";
 import { refreshLatestUpdateInfo } from "../api/updateInfo";
-import { useEverestUpdate } from "../api/everestUpdate";
+import { formatEverestVersion, useEverestUpdate } from "../api/everestUpdate";
 import { checkUpdate } from "../components/SelfUpdate";
 import { selectGamePath, useBlockingMask } from "../utils";
 // @ts-ignore
@@ -22,12 +22,6 @@ import { SteamAccount } from "../components/SteamAccount";
 import { HomeUpdatesCard } from "../components/HomeUpdatesCard";
 import { Collapse } from "../components/Motion";
 import { rpc } from "../rpc";
-
-const formatEverestVersion = (version: string) => {
-  const trimmed = version.trim();
-  if (!trimmed) return "";
-  return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
-};
 
 export const Home = () => {
   const i18n = useI18N();

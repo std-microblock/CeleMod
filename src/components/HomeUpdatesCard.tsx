@@ -10,7 +10,10 @@ import {
   type LoennVersion,
   useUpdateInfo,
 } from "../api/updateInfo";
-import type { EverestUpdateTarget } from "../api/everestUpdate";
+import {
+  formatEverestVersion,
+  type EverestUpdateTarget,
+} from "../api/everestUpdate";
 import { useEverestInstallState } from "../context/everest";
 import {
   collectModUpdates,
@@ -490,7 +493,7 @@ export const HomeUpdatesCard = ({
                   {everestInstalling
                     ? _i18n.t("Everest 更新中…")
                     : everestTarget
-                      ? `v${everestInstalledBuild} → ${everestTarget.version}`
+                      ? `${formatEverestVersion(everestInstalledBuild)} → ${formatEverestVersion(everestTarget.version)}`
                       : ""}
                 </span>
               </div>

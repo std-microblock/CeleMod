@@ -1,6 +1,7 @@
 import { DragEvent, useContext, useEffect, useMemo, useState } from "react";
 import _i18n from "../i18n";
 import { findCrashModFix } from "../api/crashModFix";
+import { formatEverestVersion } from "../api/everestUpdate";
 import { CrashModFix, getLatestUpdateInfo } from "../api/updateInfo";
 import { fetch } from "../lib/http";
 import { useGlobalContext } from "../App";
@@ -154,7 +155,7 @@ const loadLatestEverest = async (
     return latest
       ? {
           version: versionBuild(latest.version),
-          displayVersion: latest.version,
+          displayVersion: formatEverestVersion(latest.version),
           url: latest.url,
         }
       : null;
@@ -171,7 +172,7 @@ const loadLatestEverest = async (
   return latest
     ? {
         version: latest.version,
-        displayVersion: String(latest.version),
+        displayVersion: formatEverestVersion(latest.version),
         url: latest.mainDownload,
       }
     : null;
@@ -506,7 +507,12 @@ const CrashPopup = ({
           <div className="crash-trace-heading">
             <h3>{_i18n.t("异常与 Stacktrace")}</h3>
             <div className="crash-everest-state">
-              <span>Everest {analysis.everestVersion || "?"}</span>
+              <span>
+                Everest{" "}
+                {analysis.everestVersion
+                  ? formatEverestVersion(analysis.everestVersion)
+                  : "?"}
+              </span>
               {analysis.isEverestUltra ? (
                 <span className="ultra">Ultra</span>
               ) : null}
