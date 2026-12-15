@@ -2,7 +2,10 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import type { BackendModInfo } from "../states";
-import { extractEverestBuild } from "../api/everestUpdate";
+import {
+  extractEverestBuild,
+  formatEverestVersion,
+} from "../api/everestUpdate";
 
 export type ManageEnabledFilter = "all" | "enabled" | "disabled";
 export type ManageHealthFilter = "all" | "healthy" | "issues" | "missing";
@@ -577,7 +580,7 @@ export const getDependencyHealth = (
         ) {
           merge(
             "version",
-            `Everest ${installedEverestBuild} < ${dependency.version}`,
+            `Everest ${formatEverestVersion(installedEverestBuild)} < ${formatEverestVersion(dependency.version)}`,
           );
         }
         continue;

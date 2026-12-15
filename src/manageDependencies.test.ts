@@ -349,7 +349,7 @@ test("flags an enabled Mod whose Everest dependency is newer than installed Ever
   const health = getDependencyHealth("NewMap", nodes, false, "5577");
   expect(health.status).toBe("version");
   expect(health.messages.length).toBe(1);
-  expect(health.messages[0]).toMatch(/Everest 5577 < 1\.6696\.0/);
+  expect(health.messages[0]).toMatch(/Everest 1\.5577\.0 < 1\.6696\.0/);
 });
 
 test("treats an enabled Mod as healthy when installed Everest satisfies EverestCore", () => {

@@ -61,6 +61,20 @@ export const extractEverestBuild = (
   return maxBuild;
 };
 
+/**
+ * Formats any Everest version input (build number like "6722", semver like
+ * "1.6771.0", or prefixed "v1.6771.0") into the canonical 1.<build>.0 form
+ * the game itself shows, so every surface displays the same shape.
+ */
+export const formatEverestVersion = (
+  version: string | number | null | undefined,
+): string => {
+  const build = extractEverestBuild(version);
+  if (build > 0) return `1.${build}.0`;
+  if (version === null || version === undefined) return "";
+  return String(version).trim();
+};
+
 export const findRequiredEverestVersion = (
   nodes: Record<string, ManageNode>,
 ): RequiredEverestVersion | null => {
