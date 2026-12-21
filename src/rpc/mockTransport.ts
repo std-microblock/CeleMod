@@ -1238,7 +1238,7 @@ export function createMockRpcTransport(
         loenn_ultra: {
           enabled: true,
           default_tab: "ultra",
-          name: "Lönn Ultra",
+          name: "Clöver",
           description: "内置优化与中文补全的 Celeste 地图编辑器",
           versions: [
             {

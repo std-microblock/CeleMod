@@ -313,9 +313,10 @@ export const Loenn = () => {
     );
   }
 
-  const ultraName = ultraConfig?.name || "Loenn Ultra";
+  const ultraName = ultraConfig?.name || _i18n.t("Clöver");
   const activeName =
-    activeConfig?.name || (activeEdition === "ultra" ? "Loenn Ultra" : "Lönn");
+    activeConfig?.name ||
+    (activeEdition === "ultra" ? _i18n.t("Clöver") : "Lönn");
   const activeDescription = activeConfig?.description?.trim() || "";
   const activeHomepage = activeConfig?.homepage || "";
 
@@ -385,7 +386,9 @@ export const Loenn = () => {
                     {localState.version || "—"}
                   </strong>
                   {installedEdition === "ultra" ? (
-                    <span className="loenn-badge loenn-badge-ultra">Ultra</span>
+                    <span className="loenn-badge loenn-badge-ultra">
+                      {ultraName}
+                    </span>
                   ) : installedEdition === "official" ? (
                     <span className="loenn-badge loenn-badge-neutral">
                       {_i18n.t("官方版")}
@@ -447,7 +450,7 @@ export const Loenn = () => {
                 <Icon name="play" />
                 <span>
                   {installedEdition === "ultra"
-                    ? _i18n.t("启动 Loenn Ultra")
+                    ? _i18n.t("启动 {name}", { name: ultraName })
                     : _i18n.t("启动 Lönn")}
                 </span>
               </Button>
@@ -463,7 +466,7 @@ export const Loenn = () => {
                 <Icon name="download" />
                 <span>
                   {activeEdition === "ultra"
-                    ? _i18n.t("安装 Loenn Ultra")
+                    ? _i18n.t("安装 {name}", { name: ultraName })
                     : _i18n.t("安装 Lönn")}
                 </span>
               </Button>
@@ -536,10 +539,14 @@ export const Loenn = () => {
       >
         <span className="loenn-kicker">
           {activeEdition === "ultra"
-            ? `LOENN ULTRA · ${_i18n.t("推荐版本")}`
+            ? `${activeName.toLocaleUpperCase()} · ${_i18n.t("推荐版本")}`
             : `LÖNN · ${_i18n.t("官方原版")}`}
         </span>
-        <strong>{activeName}</strong>
+        <strong>
+          {activeEdition === "ultra"
+            ? _i18n.t("{name}（原 Loenn Ultra）", { name: activeName })
+            : activeName}
+        </strong>
         {activeDescription ? <p>{activeDescription}</p> : null}
       </section>
 
