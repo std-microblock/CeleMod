@@ -262,7 +262,8 @@ export const HomeUpdatesCard = ({
     return {
       edition: installedEdition,
       name:
-        config?.name || (installedEdition === "ultra" ? "Loenn Ultra" : "Lönn"),
+        config?.name ||
+        (installedEdition === "ultra" ? _i18n.t("Clöver") : "Lönn"),
       currentVersion: loennState.version,
       version: latest,
       pkg,
