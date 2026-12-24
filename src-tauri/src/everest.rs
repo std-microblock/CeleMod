@@ -220,7 +220,9 @@ fn fetch_catalog_interruptible() -> anyhow::Result<String> {
             // Nobody may be waiting for a slow connection anymore: keep the
             // response in the cache so the next catalog read (or the frontend
             // retry) picks it up instead of giving up on it.
-            Ok(raw) if still_wanted => save_raw_cache(raw),
+            // 上游出错时可能返回 HTTP 200 + `{"data":null,"code":500,...}`，
+            // 这种响应不能进缓存，否则之后每次读缓存都失败。
+            Ok(raw) if still_wanted && response_is_valid_catalog(raw) => save_raw_cache(raw),
             // Remember an unreachable server even when the caller already moved
             // on, so local operations stop retrying it in a loop.
             Err(_) if still_wanted => CATALOG_OFFLINE.store(true, Ordering::SeqCst),
@@ -269,18 +271,39 @@ fn offline_catalog() -> anyhow::Result<ModCatalogState> {
         state.status.source = "stale-cache".into();
         return Ok(state);
     }
-    if let Some((raw, modified)) = read_raw_cache() {
-        return catalog_state_from_raw(raw, "stale-cache", modified);
+    if let Some((raw, mods, modified)) = read_raw_cache() {
+        return Ok(catalog_state_from_mods(raw, mods, "stale-cache", modified));
     }
     USING_CACHE.store(false, Ordering::Relaxed);
     bail!("Mod catalog unavailable offline; installed Mods remain available")
 }
 
-fn read_raw_cache() -> Option<(String, SystemTime)> {
+/// 只有能解析成 Mod 列表的响应才有资格写缓存或当作缓存使用。
+fn response_is_valid_catalog(raw: &str) -> bool {
+    match parse_raw_catalog(raw) {
+        Ok(_) => true,
+        Err(error) => {
+            crate::logging::warn(format_args!(
+                "Ignoring invalid Mod catalog response: {error:#}"
+            ));
+            false
+        }
+    }
+}
+
+fn read_raw_cache() -> Option<(String, Vec<wegfan::Mod>, SystemTime)> {
     let path = raw_mod_cache_path()?;
     let modified = std::fs::metadata(&path).ok()?.modified().ok()?;
     let raw = std::fs::read_to_string(path).ok()?;
-    Some((raw, modified))
+    match parse_raw_catalog(&raw) {
+        Ok(mods) => Some((raw, mods, modified)),
+        Err(error) => {
+            crate::logging::warn(format_args!(
+                "Ignoring unreadable Mod catalog cache: {error:#}"
+            ));
+            None
+        }
+    }
 }
 
 fn save_raw_cache(raw: &str) {
@@ -297,15 +320,16 @@ fn save_raw_cache(raw: &str) {
     }
 }
 
-fn catalog_state_from_raw(
+fn catalog_state_from_mods(
     raw: String,
+    mods: Vec<wegfan::Mod>,
     source: &str,
     updated_at: SystemTime,
-) -> anyhow::Result<ModCatalogState> {
-    let mods = Arc::new(parse_raw_catalog(&raw)?);
+) -> ModCatalogState {
+    let mods = Arc::new(mods);
     let compact = Arc::new(compact_catalog(&mods));
     let categories = Arc::new(catalog_categories(&mods));
-    Ok(ModCatalogState {
+    ModCatalogState {
         status: ModCacheStatus {
             source: source.to_string(),
             updated_at: timestamp_millis(updated_at),
@@ -317,7 +341,16 @@ fn catalog_state_from_raw(
         raw,
         compact,
         categories,
-    })
+    }
+}
+
+fn catalog_state_from_raw(
+    raw: String,
+    source: &str,
+    updated_at: SystemTime,
+) -> anyhow::Result<ModCatalogState> {
+    let mods = parse_raw_catalog(&raw)?;
+    Ok(catalog_state_from_mods(raw, mods, source, updated_at))
 }
 
 fn cache_is_fresh(modified: SystemTime) -> bool {
@@ -337,11 +370,11 @@ fn load_catalog(force_refresh: bool) -> anyhow::Result<ModCatalogState> {
             }
         }
 
-        if let Some((raw, modified)) = read_raw_cache()
+        if let Some((raw, mods, modified)) = read_raw_cache()
             && cache_is_fresh(modified)
         {
             USING_CACHE.store(true, Ordering::Relaxed);
-            return catalog_state_from_raw(raw, "cache", modified);
+            return Ok(catalog_state_from_mods(raw, mods, "cache", modified));
         }
     }
 
@@ -896,6 +929,14 @@ mod tests {
         assert_eq!(cached.status.source, "stale-cache");
         assert_eq!(cached.status.updated_at, 0);
         assert_eq!(cached.raw, r#"{"data":[]}"#);
+    }
+
+    #[test]
+    fn error_json_catalog_response_is_not_cached() {
+        // 上游出错时返回 HTTP 200 + 这段 JSON；它不是 Mod 列表，不能写进缓存。
+        let raw = r#"{"data":null,"code":500,"message":"服务器错误"}"#;
+        assert!(!super::response_is_valid_catalog(raw));
+        assert!(super::parse_raw_catalog(raw).is_err());
     }
 
     #[test]
