@@ -2555,6 +2555,26 @@ fn read_mod_dependency_graph_cache() -> Option<(String, SystemTime)> {
     Some((raw, modified))
 }
 
+/// 只接受能解析成依赖图的缓存内容。上游出错时可能把 HTTP 200 的
+/// `{"data":null,"code":500,"message":"服务器错误"}` 写进了缓存，这样的文件
+/// 当作没有缓存处理并重新拉取，用户不必手动删掉它。
+fn parse_mod_dependency_graph_cache(raw: &str) -> Option<Arc<HashMap<String, GraphMod>>> {
+    match parse_mod_dependency_graph(raw) {
+        Ok(graph) => Some(graph),
+        Err(error) => {
+            crate::logging::warn(format_args!(
+                "Ignoring unreadable Mod dependency graph cache: {error:#}"
+            ));
+            None
+        }
+    }
+}
+
+fn valid_mod_dependency_graph_cache() -> Option<(Arc<HashMap<String, GraphMod>>, SystemTime)> {
+    let (raw, modified) = read_mod_dependency_graph_cache()?;
+    Some((parse_mod_dependency_graph_cache(&raw)?, modified))
+}
+
 fn save_mod_dependency_graph_cache(raw: &str) {
     let Some(path) = mod_dependency_graph_cache_path() else {
         return;
@@ -2577,10 +2597,9 @@ fn load_mod_dependency_graph() -> anyhow::Result<Arc<HashMap<String, GraphMod>>>
         return Ok(Arc::clone(&cache.graph));
     }
 
-    if let Some((raw, modified)) = read_mod_dependency_graph_cache()
+    if let Some((graph, modified)) = valid_mod_dependency_graph_cache()
         && modified.elapsed().unwrap_or(Duration::MAX) <= ttl
     {
-        let graph = parse_mod_dependency_graph(&raw)?;
         *MOD_DEPENDENCY_GRAPH.lock().unwrap() = Some(ModDependencyGraphCache {
             graph: Arc::clone(&graph),
             loaded_at: modified,
@@ -2599,23 +2618,39 @@ fn load_mod_dependency_graph() -> anyhow::Result<Arc<HashMap<String, GraphMod>>>
             .into_string()
             .context("Failed to read Mod dependency graph")
     })();
-    let raw = match network_result {
-        Ok(raw) => {
-            save_mod_dependency_graph_cache(&raw);
-            raw
-        }
-        Err(error) => {
-            if let Some((raw, _)) = read_mod_dependency_graph_cache() {
+    let graph = match network_result {
+        // 只有解析成功的响应才能进缓存：把错误响应存下来会让缓存有效期（默认
+        // 1 小时）内的每次下载都失败，只能删文件或等它过期。
+        Ok(raw) => match parse_mod_dependency_graph(&raw) {
+            Ok(graph) => {
+                save_mod_dependency_graph_cache(&raw);
+                graph
+            }
+            Err(error) => {
+                crate::logging::warn(format_args!(
+                    "Ignoring invalid Mod dependency graph response: {error:#}"
+                ));
+                match valid_mod_dependency_graph_cache() {
+                    Some((graph, _)) => {
+                        crate::logging::warn(format_args!(
+                            "Using stale Mod dependency graph cache after invalid response"
+                        ));
+                        graph
+                    }
+                    None => return Err(error),
+                }
+            }
+        },
+        Err(error) => match valid_mod_dependency_graph_cache() {
+            Some((graph, _)) => {
                 crate::logging::warn(format_args!(
                     "Using stale Mod dependency graph cache after network failure: {error:#}"
                 ));
-                raw
-            } else {
-                return Err(error);
+                graph
             }
-        }
+            None => return Err(error),
+        },
     };
-    let graph = parse_mod_dependency_graph(&raw)?;
     *MOD_DEPENDENCY_GRAPH.lock().unwrap() = Some(ModDependencyGraphCache {
         graph: Arc::clone(&graph),
         loaded_at: SystemTime::now(),
@@ -4486,6 +4521,29 @@ mod local_package_tests {
         assert_eq!(gb_tasks[2].url, "https://gamebanana.com/mmdl/1060720");
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn dependency_graph_rejects_error_json_response() {
+        // 上游出错时返回 HTTP 200 + 这段 JSON；它不能被当成依赖图，更不能写进缓存。
+        let error =
+            parse_mod_dependency_graph(r#"{"data":null,"code":500,"message":"服务器错误"}"#)
+                .unwrap_err();
+        assert!(format!("{error:#}").contains("Failed to parse Mod dependency graph"));
+    }
+
+    #[test]
+    fn poisoned_dependency_graph_cache_is_ignored() {
+        // 已经被错误响应污染过的缓存文件必须当作没有缓存，重新拉一份。
+        assert!(
+            parse_mod_dependency_graph_cache(r#"{"data":null,"code":500,"message":"服务器错误"}"#)
+                .is_none()
+        );
+        let graph = parse_mod_dependency_graph_cache(
+            "Demo:\n  URL: https://example.invalid/demo.zip\n  Dependencies: []\n",
+        )
+        .unwrap();
+        assert_eq!(graph["demo"].url, "https://example.invalid/demo.zip");
     }
 
     #[test]
