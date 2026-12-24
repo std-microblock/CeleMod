@@ -1640,6 +1640,12 @@
   }
 }
 
+/* The duplicate dialog can be opened from the Mod detail dialog (z-index 1120),
+   so it has to sit above that dialog or it opens hidden behind it. */
+.popup-container.duplicate-mod-overlay {
+  z-index: 1130;
+}
+
 .popup-content.duplicate-mod-popup {
   width: min(620px, 86vw);
 }
@@ -1713,6 +1719,7 @@
   &:hover {
     border-color: var(--color-border-strong);
   }
+  cursor: pointer;
   &.kept {
     border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
     background: color-mix(in srgb, var(--color-success) 11%, transparent);
@@ -1811,19 +1818,39 @@
     }
   }
   .duplicate-delete-toggle {
-    display: grid;
-    width: 26px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     height: 26px;
-    min-width: 26px;
     min-height: 26px;
-    padding: 0;
-    place-items: center;
+    padding: 0 8px 0 6px;
     border: 1px solid transparent;
     border-radius: var(--radius-sm, 7px);
     background: transparent;
     box-shadow: none;
     color: var(--color-fg-subtle);
     cursor: pointer;
+    font-size: calc(11px * var(--manage-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1;
+    white-space: nowrap;
+    .duplicate-delete-box {
+      display: grid;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1.5px solid var(--color-border-strong);
+      border-radius: var(--radius-xs, 4px);
+      box-sizing: border-box;
+      font-size: 9px;
+      .icon {
+        width: 9px;
+        height: 9px;
+        min-width: 9px;
+      }
+    }
     &:hover {
       border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
       color: var(--color-danger);
@@ -1833,6 +1860,11 @@
       border-color: transparent;
       background: color-mix(in srgb, var(--color-danger) 20%, transparent);
       color: var(--color-danger);
+      .duplicate-delete-box {
+        border-color: var(--color-danger);
+        background: var(--color-danger);
+        color: #ffffff;
+      }
     }
   }
 }
