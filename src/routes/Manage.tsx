@@ -74,6 +74,11 @@ import {
   isPinnedToModOptions,
   toggleModOptionsPin,
 } from "../modOptionsOrder";
+import {
+  selectDuplicateKeep,
+  toggleDuplicateDelete,
+  type DuplicateSelection,
+} from "../modDuplicates";
 import { rpc } from "../rpc";
 
 type ModListCheck = {
@@ -2028,6 +2033,7 @@ export const Manage = () => {
         return versionOrder || right.modifiedAt - left.modifiedAt;
       });
       const defaultKeepFile = node.file;
+      const fileNames = files.map((item) => item.file);
       createPopup(() => {
         const popup = useContext(PopupContext);
         const [keepFile, setKeepFile] = useState(defaultKeepFile);
@@ -2035,19 +2041,18 @@ export const Manage = () => {
         const [busy, setBusy] = useState(false);
         const [error, setError] = useState("");
         const enabledCount = files.filter((item) => item.enabled).length;
-        const toggleDelete = (file: string) => {
-          const next = deleteFiles.includes(file)
-            ? deleteFiles.filter((value) => value !== file)
-            : [...deleteFiles, file];
-          setDeleteFiles(next);
+        const applySelection = (next: DuplicateSelection) => {
+          setKeepFile(next.keepFile);
+          setDeleteFiles(next.deleteFiles);
           setError("");
-          if (next.includes(keepFile)) {
-            setKeepFile(
-              files
-                .map((item) => item.file)
-                .find((value) => !next.includes(value)) ?? "",
-            );
-          }
+        };
+        const toggleDelete = (file: string) => {
+          applySelection(
+            toggleDuplicateDelete({ keepFile, deleteFiles }, fileNames, file),
+          );
+        };
+        const pickKeepFile = (file: string) => {
+          applySelection(selectDuplicateKeep({ keepFile, deleteFiles }, file));
         };
         const keepSelected = () => {
           if (!keepFile || busy) return;
@@ -2081,6 +2086,11 @@ export const Manage = () => {
                 <p>
                   {_i18n.t("同名 Mod 只能启用一个文件，其余文件已自动禁用。")}
                 </p>
+                <p>
+                  {_i18n.t(
+                    "点击文件选择要保留的那个，点击「删除」勾选要删掉的文件。",
+                  )}
+                </p>
               </div>
               <b className="duplicate-count">{files.length}</b>
             </div>
@@ -2094,13 +2104,14 @@ export const Manage = () => {
                     className={`duplicate-file ${kept ? "kept" : ""} ${
                       marked ? "marked" : ""
                     }`}
+                    onClick={() => pickKeepFile(item.file)}
                   >
                     <button
                       type="button"
                       className="duplicate-file-pick"
                       role="radio"
                       aria-checked={kept}
-                      onClick={() => setKeepFile(item.file)}
+                      onClick={() => pickKeepFile(item.file)}
                       title={_i18n.t("保留此文件")}
                     >
                       <span className="duplicate-radio" />
@@ -2143,10 +2154,18 @@ export const Manage = () => {
                         marked ? "active" : ""
                       }`}
                       aria-pressed={marked}
-                      onClick={() => toggleDelete(item.file)}
+                      onClick={(event) => {
+                        // Marking a file for deletion must not also pick it as
+                        // the file to keep through the row's own click handler.
+                        event.stopPropagation();
+                        toggleDelete(item.file);
+                      }}
                       title={_i18n.t(marked ? "取消删除" : "标记删除")}
                     >
-                      <Icon name="delete" />
+                      <span className="duplicate-delete-box" aria-hidden="true">
+                        {marked && <Icon name="i-tick" />}
+                      </span>
+                      <span>{_i18n.t("删除")}</span>
                     </button>
                   </div>
                 );
@@ -2169,7 +2188,10 @@ export const Manage = () => {
                 onClick={() => {
                   setBusy(true);
                   setError("");
-                  void rpc.invoke("delete_mod_files", { modsFolderPath: modPath, fileNames: JSON.stringify(deleteFiles) }).then(() => {
+                  void (rpc.invoke("delete_mod_files", { modsFolderPath: modPath, fileNames: JSON.stringify(deleteFiles) }) as Promise<string>).then((result) => {
+                      // The backend reports a failed removal as a message rather
+                      // than an error, so a rejected Promise alone would hide it.
+                      if (result !== "Success") throw new Error(result);
                       reloadMods();
                       popup.hide();
                     }).catch((reason) => {
@@ -2194,7 +2216,7 @@ export const Manage = () => {
             </div>
           </div>
         );
-      });
+      }, { className: "duplicate-mod-overlay" });
     },
     [currentProfileName, gamePath, modPath, nodes, profileEnabled, reloadMods],
   );
