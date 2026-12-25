@@ -26,6 +26,8 @@ import { ProgressIndicator } from "./Progress";
 import { useAnimatedPresence } from "./Motion";
 import { pickDownloadFiles } from "../downloadFiles";
 import { openSearchModDetail, type ModDetailPayload } from "./ModDetailModal";
+import { ProfileModSwitch } from "./ProfileModSwitch";
+import { installedModNamesForContent } from "../profileModToggle";
 // @ts-ignore
 import celemodIcon from "../resources/Celemod.png";
 import { rpc } from "../rpc";
@@ -141,6 +143,8 @@ interface InstalledModSummary {
 export interface ModInfo {
   name: string;
   subtitle?: string;
+  /** Installed Mod names this card stands for; drives the profile switch. */
+  installedModNames?: string[];
   downloadKey?: string;
   downloadUrl: () => Awaitable<string | FileToDownload[]>;
   previewUrl: string;
@@ -235,6 +239,10 @@ export const Mod = memo(
         onClick={handleCardClick}
         className={`mod ${props.expanded ? "expanded" : ""} ${
           handleCardClick ? "is-clickable" : ""
+        } ${
+          props.isInstalled && mod.installedModNames?.length
+            ? "has-profile-switch"
+            : ""
         }`.trim()}
         key={mod.name}
       >
@@ -253,6 +261,12 @@ export const Mod = memo(
         </div>
 
         <div className="operations">
+          {props.isInstalled && mod.installedModNames?.length ? (
+            <ProfileModSwitch
+              modName={mod.installedModNames[0]}
+              className="mod-profile-switch"
+            />
+          ) : null}
           <Button
             title={
               downloadActive
@@ -655,6 +669,7 @@ export const ModList = (props: {
       const mod = {
         name: mod2.name,
         subtitle: mod2.subtitle,
+        installedModNames: installedModNamesForContent(mod2, installedMods),
         downloadKey: String(mod2.gameBananaId ?? mod2.id ?? mod2.name),
         downloadUrl: () =>
           pickDownloadFiles(mod2).map((file) => {
@@ -732,7 +747,7 @@ export const ModList = (props: {
       };
       return mod;
     },
-    [installedModIDs, installedModVersions],
+    [installedModIDs, installedMods, installedModVersions],
   );
 
   return (

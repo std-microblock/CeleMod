@@ -1,0 +1,55 @@
+.profile-mod-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  box-shadow: none;
+  color: var(--color-fg-subtle);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+    background: color-mix(in srgb, var(--color-fg) 8%, transparent);
+    color: var(--color-fg);
+  }
+
+  &.enabled {
+    border-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+    background: color-mix(in srgb, var(--color-success) 13%, transparent);
+    color: var(--color-success);
+
+    &:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--color-success) 60%, transparent);
+      background: color-mix(in srgb, var(--color-success) 20%, transparent);
+    }
+  }
+
+  &.always {
+    border-color: color-mix(in srgb, var(--color-info) 44%, transparent);
+    background: color-mix(in srgb, var(--color-info) 13%, transparent);
+    color: var(--color-info);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.72;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-mod-switch {
+    transition: none;
+  }
+}

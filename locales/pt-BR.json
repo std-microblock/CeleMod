@@ -660,5 +660,8 @@
   "建议保持不安装。仍要继续安装吗？": "Recomendamos não instalar. Instalar mesmo assim?",
   "建议保持禁用，或者直接卸载。仍要继续启用吗？": "Recomendamos manter desativado ou desinstalar. Ativar mesmo assim?",
   "仍然安装": "Instalar mesmo assim",
-  "仍然启用": "Ativar mesmo assim"
+  "仍然启用": "Ativar mesmo assim",
+  "点击在当前预设中禁用": "Clique para desativar no perfil atual",
+  "点击在当前预设中启用": "Clique para ativar no perfil atual",
+  "始终开启的 Mod 不会被状态开关关掉": "Mods sempre ativos ignoram o botão de estado"
 }
