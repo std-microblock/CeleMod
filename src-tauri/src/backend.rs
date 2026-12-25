@@ -3994,6 +3994,118 @@ mod local_package_tests {
     }
 
     #[test]
+    fn detects_renamed_clover_launchers_and_bundles() {
+        let root = test_dir("clover-detect");
+
+        // Linux: v1.1.29 renamed Lönn.sh to Clöver.sh
+        let linux_dir = root.join("linux");
+        fs::create_dir_all(&linux_dir).unwrap();
+        fs::write(linux_dir.join("Cl\u{00f6}ver.sh"), b"#!/bin/sh\n").unwrap();
+        let detected_linux = detect_loenn_executable_for_platform(&linux_dir, "linux").unwrap();
+        assert_eq!(detected_linux, linux_dir.join("Cl\u{00f6}ver.sh"));
+        assert_eq!(
+            infer_loenn_edition_from_executable(&detected_linux).as_deref(),
+            Some("ultra")
+        );
+
+        // macOS: the bundle was renamed to Clover.app while the script inside is Clöver.sh
+        let macos_dir = root.join("macos");
+        let macos_bin = macos_dir.join("Clover.app").join("Contents").join("MacOS");
+        fs::create_dir_all(&macos_bin).unwrap();
+        fs::write(macos_bin.join("love"), b"love").unwrap();
+        fs::write(macos_bin.join("Cl\u{00f6}ver.sh"), b"#!/bin/sh\n").unwrap();
+        let detected_macos = detect_loenn_executable_for_platform(&macos_dir, "macos").unwrap();
+        assert_eq!(detected_macos, macos_bin.join("Cl\u{00f6}ver.sh"));
+        assert_eq!(
+            infer_loenn_edition_from_executable(&detected_macos).as_deref(),
+            Some("ultra")
+        );
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linux_launcher_reports_missing_love_runtime() {
+        let root = test_dir("loenn-love-launcher");
+        let launcher = root.join("Cl\u{00f6}ver.sh");
+        fs::write(
+            &launcher,
+            b"#!/bin/sh\ncd $(dirname \"$0\")\nlove --fused Cl\xc3\xb6ver.love\n",
+        )
+        .unwrap();
+        assert!(loenn_launcher_needs_system_love(&launcher));
+
+        // A bundled `love` next to the script is what the macOS launcher uses.
+        fs::write(root.join("love"), b"love").unwrap();
+        assert!(!loenn_launcher_needs_system_love(&launcher));
+        fs::remove_file(root.join("love")).unwrap();
+
+        // An AppImage (vanilla Lönn) carries its own runtime and is left alone.
+        let appimage = root.join("L\u{00f6}nn-v1.0.13-linux.AppImage");
+        fs::write(&appimage, b"appimage").unwrap();
+        assert!(!loenn_launcher_needs_system_love(&appimage));
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_the_love_runtime_for_a_launch_script() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = test_dir("loenn-love-resolve");
+        let launcher = root.join("Cl\u{00f6}ver.sh");
+        fs::write(
+            &launcher,
+            b"#!/bin/sh\ncd $(dirname \"$0\")\nlove --fused Cl\xc3\xb6ver.love\n",
+        )
+        .unwrap();
+        let empty = root.join("empty");
+        let local_bin = root.join("local-bin");
+        fs::create_dir_all(&empty).unwrap();
+        fs::create_dir_all(&local_bin).unwrap();
+
+        // No `love` anywhere: the launch fails with an actionable error instead of silence.
+        let missing = love_launch_path_env_with(&launcher, &[empty.clone()], None);
+        let error = format!("{:#}", missing.err().unwrap());
+        assert!(error.contains("LÖVE"), "unexpected error: {error}");
+
+        let love = local_bin.join("love");
+        fs::write(&love, b"love").unwrap();
+        // A file named `love` without the executable bit is not a runtime.
+        assert!(love_launch_path_env_with(&launcher, &[local_bin.clone()], None).is_err());
+        let mut permissions = fs::metadata(&love).unwrap().permissions();
+        permissions.set_mode(permissions.mode() | 0o755);
+        fs::set_permissions(&love, permissions).unwrap();
+
+        let search_dirs = vec![empty.clone(), local_bin.clone()];
+        let path = love_launch_path_env_with(&launcher, &search_dirs, Some("/usr/bin".into()))
+            .unwrap()
+            .unwrap();
+        let entries: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        assert_eq!(entries.first(), Some(&local_bin));
+        assert!(entries.contains(&PathBuf::from("/usr/bin")));
+
+        // Already on PATH: nothing to change.
+        let on_path = std::env::join_paths([local_bin.clone(), PathBuf::from("/usr/bin")]).unwrap();
+        assert_eq!(
+            love_launch_path_env_with(&launcher, &search_dirs, Some(on_path)).unwrap(),
+            None
+        );
+
+        // `love2d` (some distros ship the command under that name) works as well.
+        fs::rename(&love, local_bin.join("love2d")).unwrap();
+        assert!(
+            love_launch_path_env_with(&launcher, &search_dirs, None)
+                .unwrap()
+                .is_some()
+        );
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn adopts_an_existing_loenn_install_without_metadata() {
         let root = test_dir("adopted-loenn-root");
         let root_string = root.to_string_lossy().into_owned();
@@ -5151,7 +5263,9 @@ fn detect_loenn_executable_for_platform(dir: &Path, target_os: &str) -> Option<P
             }
         }
         "linux" => {
-            for name in ["L\u{00f6}nn.sh", "Lonn.sh"] {
+            // Clöver (formerly Loenn Ultra) renamed its launcher from Lönn.sh to Clöver.sh in
+            // v1.1.29, so accept both spellings as well as their ASCII variants.
+            for name in ["L\u{00f6}nn.sh", "Lonn.sh", "Cl\u{00f6}ver.sh", "Clover.sh"] {
                 let candidate = dir.join(name);
                 if candidate.is_file() {
                     return Some(candidate);
@@ -5171,11 +5285,35 @@ fn detect_loenn_executable_for_platform(dir: &Path, target_os: &str) -> Option<P
             }
         }
         "macos" => {
-            let macos_dir = dir.join("L\u{00f6}nn.app").join("Contents").join("MacOS");
-            for name in ["L\u{00f6}nn.sh", "love"] {
-                let candidate = macos_dir.join(name);
-                if candidate.is_file() {
-                    return Some(candidate);
+            // The editor lives in an `.app` bundle whose name changed across releases
+            // (Lönn.app, LoennUltra.app, Clover.app), so look inside every bundle instead of
+            // hardcoding one name. Prefer the launcher script over the bundled `love` binary.
+            let entries = std::fs::read_dir(dir).ok()?;
+            let mut bundles: Vec<PathBuf> = entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.is_dir()
+                        && path
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .is_some_and(|name| name.ends_with(".app"))
+                })
+                .collect();
+            bundles.sort();
+            for bundle in bundles {
+                let macos_dir = bundle.join("Contents").join("MacOS");
+                for name in [
+                    "L\u{00f6}nn.sh",
+                    "Lonn.sh",
+                    "Cl\u{00f6}ver.sh",
+                    "Clover.sh",
+                    "love",
+                ] {
+                    let candidate = macos_dir.join(name);
+                    if candidate.is_file() {
+                        return Some(candidate);
+                    }
                 }
             }
         }
@@ -5680,23 +5818,32 @@ fn install_loenn(
             Ok(())
         };
         ensure_executable(&staged_executable)?;
-        let macos_dir = staging_dir
-            .join("L\u{00f6}nn.app")
-            .join("Contents")
-            .join("MacOS");
-        if macos_dir.is_dir() {
-            let love = macos_dir.join("love");
-            if love.is_file() {
-                ensure_executable(&love)?;
-            }
-            if let Ok(entries) = std::fs::read_dir(&macos_dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    let is_sh = path
+        // macOS bundles renamed across releases (Lönn.app → LoennUltra.app → Clover.app) and
+        // the zips store every entry as an MS-DOS entry, so the unix mode bits are lost on
+        // extraction. Fix up every bundle's `Contents/MacOS` instead of one hardcoded name.
+        if let Ok(entries) = std::fs::read_dir(&staging_dir) {
+            for entry in entries.flatten() {
+                let bundle = entry.path();
+                let is_app_bundle = bundle.is_dir()
+                    && bundle
                         .file_name()
                         .and_then(|name| name.to_str())
-                        .is_some_and(|name| name.ends_with(".sh"));
-                    if path.is_file() && is_sh {
+                        .is_some_and(|name| name.ends_with(".app"));
+                if !is_app_bundle {
+                    continue;
+                }
+                let macos_dir = bundle.join("Contents").join("MacOS");
+                let Ok(macos_entries) = std::fs::read_dir(&macos_dir) else {
+                    continue;
+                };
+                for file in macos_entries.flatten() {
+                    if !file.file_type().is_ok_and(|file_type| file_type.is_file()) {
+                        continue;
+                    }
+                    let path = file.path();
+                    let name = file.file_name();
+                    let name = name.to_string_lossy();
+                    if name == "love" || name.ends_with(".sh") {
                         ensure_executable(&path)?;
                     }
                 }
@@ -5870,6 +6017,124 @@ async fn download_and_install_loenn(
     .await
 }
 
+/// Linux Lönn / Clöver packages ship a `.sh` launcher that runs the system LÖVE runtime
+/// (`love`), while the macOS bundle carries its own `love` binary next to the script. A
+/// launcher without a bundled `love` therefore only works when LÖVE is installed somewhere
+/// the script can find it.
+#[cfg(unix)]
+fn loenn_launcher_needs_system_love(executable: &Path) -> bool {
+    let is_launcher_script = executable
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".sh"));
+    if !is_launcher_script {
+        return false;
+    }
+    let dir = executable.parent().unwrap_or_else(|| Path::new("."));
+    if ["love", "love2d"]
+        .iter()
+        .any(|name| dir.join(name).is_file())
+    {
+        return false;
+    }
+    let Ok(script) = std::fs::read_to_string(executable) else {
+        return false;
+    };
+    script.lines().any(|line| {
+        let line = line.trim();
+        if line.starts_with('#') {
+            return false;
+        }
+        line.split_whitespace().any(|token| {
+            let token = token.trim_matches(|c: char| "\"'();&|".contains(c));
+            token == "love" || token == "love2d"
+        })
+    })
+}
+
+/// Looks for a LÖVE runtime in the given directories, in order.
+#[cfg(unix)]
+fn find_love_executable_in(dirs: &[PathBuf]) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let is_executable = |path: &Path| {
+        std::fs::metadata(path)
+            .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+    };
+    for dir in dirs {
+        for name in ["love", "love2d"] {
+            let candidate = dir.join(name);
+            if is_executable(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// Directories where a Linux LÖVE install usually lives. GUI-launched apps often get a
+/// trimmed PATH (for example without `~/.local/bin`), so the usual locations are searched
+/// as well.
+#[cfg(unix)]
+fn love_search_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default();
+    let mut fallbacks = vec![
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/usr/bin"),
+        PathBuf::from("/snap/bin"),
+        PathBuf::from("/home/linuxbrew/.linuxbrew/bin"),
+    ];
+    if let Some(home) = dirs::home_dir() {
+        fallbacks.insert(0, home.join(".local").join("bin"));
+        fallbacks.push(home.join(".linuxbrew").join("bin"));
+    }
+    for dir in fallbacks {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
+/// PATH for the launch script: when `love` was found outside PATH (a common case for apps
+/// started from a desktop launcher), its directory is prepended so the stock `.sh` works.
+/// Fails with install instructions when no LÖVE runtime exists at all.
+#[cfg(unix)]
+fn love_launch_path_env_with(
+    executable: &Path,
+    search_dirs: &[PathBuf],
+    current_path: Option<std::ffi::OsString>,
+) -> anyhow::Result<Option<std::ffi::OsString>> {
+    if !loenn_launcher_needs_system_love(executable) {
+        return Ok(None);
+    }
+    let Some(love) = find_love_executable_in(search_dirs) else {
+        bail!(
+            "未找到 LÖVE 运行时（love）：Clöver / Lönn 的 Linux 启动脚本需要用系统的 LÖVE 才能运行。\
+             请先安装 LÖVE 11（Debian / Ubuntu：sudo apt install love；Fedora：sudo dnf install love；\
+             Arch：sudo pacman -S love），装好后再回来点启动。"
+        );
+    };
+    let Some(love_dir) = love.parent() else {
+        return Ok(None);
+    };
+    let current_path = current_path.unwrap_or_default();
+    if std::env::split_paths(&current_path).any(|entry| entry == love_dir) {
+        return Ok(None);
+    }
+    let path = std::env::join_paths(
+        std::iter::once(love_dir.to_path_buf()).chain(std::env::split_paths(&current_path)),
+    )
+    .context("Failed to extend PATH for the LÖVE runtime")?;
+    Ok(Some(path))
+}
+
+#[cfg(unix)]
+fn love_launch_path_env(executable: &Path) -> anyhow::Result<Option<std::ffi::OsString>> {
+    love_launch_path_env_with(executable, &love_search_dirs(), std::env::var_os("PATH"))
+}
+
 #[tauri::command]
 async fn start_loenn(install_root: String, game_path: Option<String>) -> Result<(), String> {
     run_blocking_result(move || {
@@ -5899,8 +6164,21 @@ async fn start_loenn(install_root: String, game_path: Option<String>) -> Result<
         }
 
         let working_dir = executable.parent().unwrap_or(&root);
-        std::process::Command::new(&executable)
-            .current_dir(working_dir)
+        let mut command = std::process::Command::new(&executable);
+        command.current_dir(working_dir);
+        // Unix launcher scripts run the system LÖVE runtime (`love`). Without it the script
+        // exits immediately and the launch silently does nothing, so resolve it up front.
+        #[cfg(unix)]
+        if let Some(path) =
+            love_launch_path_env(&executable).map_err(|error| format!("{error:#}"))?
+        {
+            crate::logging::info(format_args!(
+                "Added the LÖVE runtime directory to PATH for {}",
+                executable.display()
+            ));
+            command.env("PATH", path);
+        }
+        command
             .spawn()
             .map_err(|error| format!("Failed to start {}: {error}", executable.display()))?;
         Ok(())
