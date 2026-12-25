@@ -842,6 +842,30 @@ export function createMockRpcTransport(
       case "apply_mod_profiles": {
         const names: string[] = JSON.parse(params.profileNames || "[]");
         if (names.length > 0) currentProfiles = names;
+        // The real backend rewrites blacklist.txt as a whitelist of the applied
+        // profiles (+ always-on); mirror that so a later reload does not treat
+        // a Mod switched off in a profile as one turned on outside CeleMod.
+        const alwaysOn: string[] = JSON.parse(params.alwaysOnMods || "[]");
+        const active = profiles.filter((p) => currentProfiles.includes(p.name));
+        const enabled = new Set<string>([
+          ...alwaysOn,
+          ...active.flatMap((p) => p.enabled_mods),
+        ]);
+        const disabledFiles = new Set(
+          active
+            .flatMap((p) => p.disabled_files ?? [])
+            .map((file) => file.toLowerCase()),
+        );
+        directProfile = {
+          ...directProfile,
+          enabled_mods: installedMods
+            .filter(
+              (mod) =>
+                enabled.has(mod.name) &&
+                !disabledFiles.has(mod.file.toLowerCase()),
+            )
+            .map((mod) => mod.name),
+        };
         return "Success" as RpcCommandResult<K>;
       }
       case "get_active_profile_mods": {

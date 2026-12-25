@@ -6,6 +6,7 @@ import { enforceEverest } from "../components/EnforceEverestPage";
 import { Icon } from "../components/Icon";
 import { Mod, type ModInfo } from "../components/ModList";
 import { confirmAndroidDiscouragedMod } from "../components/ModWarningPopup";
+import { ProfileModSwitch } from "../components/ProfileModSwitch";
 import { _functionalMods, _skinMods } from "../resources/RecommendModData";
 import {
   useAutoDisableNewMods,
@@ -318,6 +319,7 @@ const HelperModRow = ({
         </div>
         <div className="helper-mod-description">{description}</div>
       </div>
+      {isInstalled ? <ProfileModSwitch modName={installName} /> : null}
       <Button
         className="recommended-download-button"
         disabled={isInstalled}
@@ -404,6 +406,7 @@ export const RecommendMods = () => {
     return {
       name,
       downloadKey: modKey,
+      installedModNames: [modKey],
       downloadUrl: () =>
         resolveDownloadSource(downloadUrl).then((source) => [
           {

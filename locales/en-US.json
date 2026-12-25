@@ -780,5 +780,8 @@
   "建议保持不安装。仍要继续安装吗？": "We recommend leaving it uninstalled. Install anyway?",
   "建议保持禁用，或者直接卸载。仍要继续启用吗？": "We recommend keeping it disabled, or uninstalling it. Enable anyway?",
   "仍然安装": "Install anyway",
-  "仍然启用": "Enable anyway"
+  "仍然启用": "Enable anyway",
+  "点击在当前预设中禁用": "Click to disable in the current profile",
+  "点击在当前预设中启用": "Click to enable in the current profile",
+  "始终开启的 Mod 不会被状态开关关掉": "Always-on Mods ignore the state switch"
 }
