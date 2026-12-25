@@ -1,5 +1,10 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useAppStore, useEnableAcrylic } from "../states";
+import {
+  resolveThemeScheme,
+  SYSTEM_LIGHT_QUERY,
+  type ThemeScheme,
+} from "../themes/scheme";
 import { detectDesktopPlatform } from "../tauri/window";
 import { getTheme, THEME_REGISTRY, type ThemeId } from "../themes/registry";
 import {
@@ -17,11 +22,40 @@ import { rpc } from "../rpc";
 
 export { useEnableAcrylic } from "../states";
 export { THEME_REGISTRY, getTheme };
+export type { ThemeScheme };
+
+const readSystemPrefersLight = () => {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function")
+    return false;
+  return window.matchMedia(SYSTEM_LIGHT_QUERY).matches;
+};
+
+/** Tracks the OS light/dark appearance while the webview is open. */
+const useSystemPrefersLight = () => {
+  const [prefersLight, setPrefersLight] = useState(readSystemPrefersLight);
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    )
+      return;
+    const query = window.matchMedia(SYSTEM_LIGHT_QUERY);
+    const update = () => setPrefersLight(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return prefersLight;
+};
 
 export const createThemeContext = () => {
   const { enableAcrylic, setEnableAcrylic } = useEnableAcrylic();
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const themeScheme = useAppStore((state) => state.themeScheme);
+  const setThemeScheme = useAppStore((state) => state.setThemeScheme);
+  const systemPrefersLight = useSystemPrefersLight();
+  const resolvedScheme = resolveThemeScheme(themeScheme, systemPrefersLight);
   const accentColorMode = useAppStore((state) => state.accentColorMode);
   const setAccentColorMode = useAppStore((state) => state.setAccentColorMode);
   const customAccentColor = useAppStore((state) => state.customAccentColor);
@@ -77,6 +111,7 @@ export const createThemeContext = () => {
     const root = document.documentElement;
     const definition = getTheme(theme);
     root.setAttribute("data-theme", definition.id);
+    root.setAttribute("data-scheme", resolvedScheme);
     root.style.setProperty("--theme-id", definition.id);
     root.style.setProperty("--theme-features", definition.features.join(" "));
     // Expose registry metadata under --theme-* without overriding non-accent
@@ -87,13 +122,14 @@ export const createThemeContext = () => {
 
     const accentTokens = deriveAccentTokens(theme, resolvedAccentColor, {
       source: accentColorMode,
+      scheme: resolvedScheme,
     });
     applyAccentTokensToRoot(root, accentTokens);
     root.style.setProperty(
       "--theme-primary",
       accentTokens["--color-primary"] ?? resolvedAccentColor,
     );
-  }, [theme, accentColorMode, resolvedAccentColor]);
+  }, [theme, resolvedScheme, accentColorMode, resolvedAccentColor]);
 
   useEffect(() => {
     switch (theme) {
@@ -128,6 +164,9 @@ export const createThemeContext = () => {
     setEnableAcrylic,
     theme,
     setTheme: (value: ThemeId) => setTheme(value),
+    themeScheme,
+    setThemeScheme: (value: ThemeScheme) => setThemeScheme(value),
+    resolvedScheme,
     themes: THEME_REGISTRY,
     themeDefinition: getTheme(theme),
     accentColorMode,

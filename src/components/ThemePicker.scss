@@ -489,3 +489,88 @@
     transform: none;
   }
 }
+
+/* ========================================================================== */
+/*                     Light-scheme previews (issue #119)                     */
+/* ========================================================================== */
+
+html[data-scheme="light"] .theme-preview-stage {
+  --tp-canvas: #f4f2f8;
+  --tp-rail: #ffffff;
+  --tp-surface: #ffffff;
+  --tp-surface-2: #ece7f4;
+  --tp-border: rgba(29, 24, 39, 0.1);
+  --tp-text: rgba(29, 24, 39, 0.78);
+  --tp-muted: rgba(29, 24, 39, 0.24);
+  --tp-accent: #7a4fc0;
+
+  .tp-window {
+    box-shadow: 0 6px 16px rgba(24, 20, 34, 0.12);
+  }
+}
+
+html[data-scheme="light"] .theme-preview-vanilla {
+  --tp-glow: radial-gradient(
+    120px 80px at 88% 8%,
+    rgba(122, 79, 192, 0.14),
+    transparent 75%
+  );
+}
+
+html[data-scheme="light"] .theme-preview-material-you {
+  --tp-canvas: #fef7ff;
+  --tp-rail: #f3edf7;
+  --tp-surface: #ffffff;
+  --tp-surface-2: #ece6f0;
+  --tp-border: rgba(103, 80, 164, 0.16);
+  --tp-text: #1d1b20;
+  --tp-muted: rgba(29, 27, 32, 0.32);
+  --tp-accent: #6750a4;
+  --tp-glow:
+    radial-gradient(
+      140px 90px at 95% 0%,
+      rgba(167, 139, 250, 0.22),
+      transparent 72%
+    ),
+    radial-gradient(
+      110px 80px at 10% 100%,
+      rgba(239, 184, 200, 0.2),
+      transparent 72%
+    );
+
+  .tp-nav.is-active {
+    background: #e8def8;
+  }
+}
+
+html[data-scheme="light"] .theme-preview-fluent {
+  --tp-canvas: #f3f3f3;
+  --tp-rail: #ffffff;
+  --tp-surface: #ffffff;
+  --tp-surface-2: #ffffff;
+  --tp-border: rgba(0, 0, 0, 0.1);
+  --tp-text: #1b1b1b;
+  --tp-muted: rgba(0, 0, 0, 0.28);
+  --tp-accent: #005fb8;
+  --tp-glow: radial-gradient(
+    140px 85px at 82% -5%,
+    rgba(0, 95, 184, 0.16),
+    transparent 74%
+  );
+
+  .tp-nav.is-active {
+    background: rgba(0, 0, 0, 0.06);
+
+    &::before {
+      background: #005fb8;
+    }
+
+    .tp-nav-label {
+      background: #1b1b1b;
+    }
+  }
+}
+
+html[data-scheme="light"] .theme-option-swatches span {
+  border-color: rgba(29, 24, 39, 0.18);
+}

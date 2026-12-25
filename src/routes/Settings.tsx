@@ -242,6 +242,8 @@ export const Settings = () => {
   );
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const themeScheme = useAppStore((state) => state.themeScheme);
+  const setThemeScheme = useAppStore((state) => state.setThemeScheme);
   const accentColorMode = useAppStore((state) => state.accentColorMode);
   const setAccentColorMode = useAppStore((state) => state.setAccentColorMode);
   const customAccentColor = useAppStore((state) => state.customAccentColor);
@@ -583,6 +585,38 @@ export const Settings = () => {
                 <small>{_i18n.t("选择一套完整的界面设计风格")}</small>
               </div>
               <ThemePicker value={theme} onChange={setTheme} />
+            </div>
+            <div className="setting-select-row appearance-scheme-row">
+              <span>
+                <strong>{_i18n.t("外观颜色")}</strong>
+                <small>
+                  {_i18n.t("选择深色或浅色界面，也可以跟随系统的深浅色设置")}
+                </small>
+              </span>
+              <div
+                className="segmented-setting appearance-scheme-segments"
+                role="radiogroup"
+                aria-label={_i18n.t("外观颜色")}
+              >
+                {(
+                  [
+                    ["dark", _i18n.t("深色")],
+                    ["light", _i18n.t("浅色")],
+                    ["system", _i18n.t("跟随系统")],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={themeScheme === value}
+                    className={themeScheme === value ? "selected" : ""}
+                    onClick={() => setThemeScheme(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <AccentColorPicker
               mode={accentColorMode}

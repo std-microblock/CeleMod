@@ -1,0 +1,500 @@
+// Light colour scheme for every theme (issue #119).
+//
+// `src/context/theme.ts` sets `data-scheme="light"` on <html> when the user
+// picks the light scheme, or picks "system" and the OS reports a light
+// appearance. These blocks mirror the token sets each theme declares for its
+// dark palette, so every component that already styles itself from the tokens
+// follows along. Accent tokens are derived in `src/themes/accent.ts` with the
+// same `scheme`, so no inline accent style fights these values.
+
+/* ========================================================================== */
+/*                          Vanilla & shared tokens                           */
+/* ========================================================================== */
+
+html[data-scheme="light"] {
+  --bg: #f4f2f8;
+  --bg1: #ffffff;
+  --bg2: #eae5f1;
+  --bg3: #dfd8ea;
+  --fg: #1d1827;
+  --fg1: #423b50;
+  --fg2: #625b70;
+  --fg3: #8d8798;
+  --primary: #7a4fc0;
+
+  --color-surface-subtle: color-mix(in srgb, var(--color-fg) 4%, transparent);
+  --color-surface-card: color-mix(
+    in srgb,
+    var(--color-surface-elevated) 84%,
+    transparent
+  );
+  --color-surface-overlay: color-mix(
+    in srgb,
+    var(--color-surface-elevated) 96%,
+    transparent
+  );
+  --color-surface-input: color-mix(
+    in srgb,
+    var(--color-surface-elevated) 92%,
+    transparent
+  );
+
+  --color-on-primary: #ffffff;
+  --color-success: #1c8149;
+  --color-warning: #9c6305;
+  --color-danger: #c63a48;
+  --color-info: #1f6fbf;
+
+  --color-scrim: rgba(24, 20, 34, 0.32);
+
+  --shadow-button: 0 1px 3px rgba(24, 20, 34, 0.14);
+  --shadow-card: 0 6px 18px rgba(24, 20, 34, 0.08);
+  --shadow-elevated: 0 12px 28px rgba(24, 20, 34, 0.14);
+  --shadow-dialog: 0 22px 60px rgba(24, 20, 34, 0.24);
+
+  color-scheme: light;
+}
+
+/* Vanilla acrylic window: keep the blur visible without darkening the frame. */
+html[data-scheme="light"][window-blurbehind]:not([data-theme="fluent"]):not(
+    [data-theme="material-you"]
+  ) {
+  background: rgba(250, 248, 253, 0.5);
+}
+
+/* ========================================================================== */
+/*                              Material You light                            */
+/* ========================================================================== */
+
+html[data-scheme="light"][data-theme="material-you"] {
+  /* Material 3 Light Palette (baseline purple; accents come from accent.ts) */
+  --md-primary: #6750a4;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #eaddff;
+  --md-on-primary-container: #21005d;
+  --md-secondary: #625b71;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #e8def8;
+  --md-on-secondary-container: #1d192b;
+  --md-tertiary: #7d5260;
+  --md-on-tertiary: #ffffff;
+
+  --md-surface: #fef7ff;
+  --md-surface-dim: #ded8e1;
+  --md-surface-bright: #fef7ff;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f7f2fa;
+  --md-surface-container: #f3edf7;
+  --md-surface-container-high: #ece6f0;
+  --md-surface-container-highest: #e6e0e9;
+
+  --md-outline: #79747e;
+  --md-outline-variant: #cac4d0;
+  --md-on-surface: #1d1b20;
+  --md-on-surface-variant: #49454f;
+  --md-error: #b3261e;
+  --md-on-error: #ffffff;
+
+  --md-elevation-1: 0 1px 3px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 10%);
+  --md-elevation-2: 0 2px 6px rgb(0 0 0 / 16%), 0 1px 2px rgb(0 0 0 / 10%);
+  --md-elevation-3: 0 6px 18px rgb(0 0 0 / 18%), 0 2px 6px rgb(0 0 0 / 10%);
+  --md-state-hover: rgb(29 27 32 / 8%);
+  --md-state-focus: rgb(29 27 32 / 12%);
+  --md-state-pressed: rgb(29 27 32 / 12%);
+
+  --fg3: #8b8694;
+  --color-fg-disabled: #8b8694;
+  --color-primary-hover: color-mix(
+    in srgb,
+    var(--md-primary) 92%,
+    #000000
+  );
+  --color-primary-active: color-mix(
+    in srgb,
+    var(--md-primary) 84%,
+    #000000
+  );
+  --color-scrim: rgba(0, 0, 0, 0.36);
+  --btn-bg-hover: color-mix(
+    in srgb,
+    var(--md-secondary-container) 90%,
+    #000000
+  );
+  --btn-bg-active: color-mix(
+    in srgb,
+    var(--md-secondary-container) 82%,
+    #000000
+  );
+
+  background-color: var(--md-surface);
+  background-image:
+    radial-gradient(
+      900px 500px at 100% -10%,
+      var(--md-glow-primary, rgb(103 80 164 / 14%)),
+      transparent 72%
+    ),
+    radial-gradient(
+      700px 460px at -10% 100%,
+      var(--md-glow-tertiary, rgb(239 184 200 / 18%)),
+      transparent 72%
+    );
+}
+
+html[data-scheme="light"][data-theme="material-you"][window-blurbehind] {
+  background-color: rgba(254, 247, 255, 0.72);
+}
+
+/* ========================================================================== */
+/*                                Fluent light                                */
+/* ========================================================================== */
+
+html[data-scheme="light"][data-theme="fluent"] {
+  /* Windows 11 Fluent Design (Light) Palette */
+  --fluent-bg: #f3f3f3;
+  --fluent-mica-base: rgba(243, 243, 243, 0.86);
+  --fluent-mica-alt: rgba(238, 238, 238, 0.9);
+  --fluent-acrylic-base: rgba(252, 252, 252, 0.78);
+  --fluent-acrylic-strong: rgba(249, 249, 249, 0.94);
+  --fluent-smoke: rgba(0, 0, 0, 0.28);
+
+  --fluent-fill-subtle: rgba(0, 0, 0, 0.03);
+  --fluent-fill-control: rgba(255, 255, 255, 0.7);
+  --fluent-fill-control-hover: rgba(249, 249, 249, 0.6);
+  --fluent-fill-control-pressed: rgba(249, 249, 249, 0.4);
+  --fluent-fill-control-selected: rgba(0, 0, 0, 0.055);
+  --fluent-fill-secondary: rgba(0, 0, 0, 0.04);
+  --fluent-fill-tertiary: rgba(0, 0, 0, 0.07);
+  --fluent-fill-disabled: rgba(0, 0, 0, 0.025);
+
+  --fluent-stroke-subtle: rgba(0, 0, 0, 0.057);
+  --fluent-stroke-control: rgba(0, 0, 0, 0.16);
+  --fluent-stroke-strong: rgba(0, 0, 0, 0.42);
+  --fluent-stroke-divider: rgba(0, 0, 0, 0.08);
+
+  --fluent-text-primary: #1b1b1b;
+  --fluent-text-secondary: #5d5d5d;
+  --fluent-text-tertiary: #6b6b6b;
+  --fluent-text-disabled: #a0a0a0;
+
+  --fluent-accent: #005fb8;
+  --fluent-accent-hover: #1a6ec4;
+  --fluent-accent-pressed: #005299;
+  --fluent-accent-fg: #ffffff;
+  --fluent-focus: var(--fluent-accent);
+
+  --fluent-success: #0f7b0f;
+  --fluent-warning: #9d5d00;
+  --fluent-danger: #c42b1c;
+  --fluent-info: #005fb8;
+
+  --fluent-shadow-card:
+    0 2px 8px rgba(0, 0, 0, 0.08), inset 0 1px rgba(255, 255, 255, 0.6);
+  --fluent-shadow-flyout:
+    0 8px 18px rgba(0, 0, 0, 0.14), 0 2px 4px rgba(0, 0, 0, 0.08);
+  --fluent-shadow-dialog:
+    0 24px 54px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  --bg1: #f9f9f9;
+  --bg2: #ececec;
+  --bg3: #e2e2e2;
+
+  --color-surface-elevated: #f9f9f9;
+  --color-surface-hover: #ececec;
+  --color-surface-active: #e2e2e2;
+  --color-surface-input: rgba(255, 255, 255, 0.7);
+
+  --shadow-button: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --scrollbar-thumb: var(--fluent-text-tertiary);
+
+  color-scheme: light;
+  color: var(--fluent-text-primary);
+  background:
+    radial-gradient(
+      110% 92% at 6% 0%,
+      var(--fluent-ambient-glow-1, rgba(73, 88, 122, 0.1)),
+      transparent 61%
+    ),
+    radial-gradient(
+      105% 110% at 100% 100%,
+      var(--fluent-ambient-glow-2, rgba(22, 104, 132, 0.08)),
+      transparent 68%
+    ),
+    var(--fluent-bg);
+}
+
+html[data-scheme="light"][data-theme="fluent"][window-blurbehind] {
+  background: rgba(243, 243, 243, 0.55);
+}
+
+html[data-scheme="light"][data-theme="fluent"] .app-frame {
+  background: var(--fluent-mica-base);
+}
+
+html[data-scheme="light"][data-theme="fluent"][window-blurbehind] .app-frame {
+  background: rgba(243, 243, 243, 0.72);
+}
+
+html[data-scheme="light"][data-theme="fluent"] .app-frame::before {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.55), transparent 42%),
+    radial-gradient(
+      70% 80% at 82% 8%,
+      color-mix(in srgb, var(--fluent-accent) 8%, transparent),
+      transparent 70%
+    );
+}
+
+html[data-scheme="light"][data-theme="fluent"]
+  button:not(.primary):not(.danger):not(.delete-confirm) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+html[data-scheme="light"][data-theme="fluent"] select option {
+  color: var(--fluent-text-primary);
+  background: #ffffff;
+}
+
+html[data-scheme="light"][data-theme="fluent"] code,
+html[data-scheme="light"][data-theme="fluent"] kbd {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* Dark translucent wells built from black overlays read too heavy on light. */
+html[data-scheme="light"][data-theme="fluent"] .segmented-setting,
+html[data-scheme="light"][data-theme="fluent"]
+  .filter
+  .filter-popup
+  .source-switch,
+html[data-scheme="light"][data-theme="fluent"] .input-mode-switch,
+html[data-scheme="light"][data-theme="fluent"]
+  .download-page
+  .download-filter-bar {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+html[data-scheme="light"][data-theme="fluent"] .manage-side {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+html[data-scheme="light"][data-theme="fluent"] .blocking-mask {
+  background: rgba(243, 243, 243, 0.8);
+}
+
+html[data-scheme="light"][data-theme="fluent"] .drop-install-overlay {
+  background: rgba(252, 252, 252, 0.88);
+}
+
+/* ========================================================================== */
+/*                        Mod detail dialog (light)                           */
+/* ========================================================================== */
+
+/* Higher specificity than the per-theme `html[data-theme] .mod-detail-dialog`
+   blocks in ModDetailModal.scss, whatever order the bundles end up in. */
+html[data-scheme="light"][data-theme] .mod-detail-dialog {
+  --detail-surface: #ffffff;
+  --detail-surface-raised: #f4f0f9;
+  --detail-tint: #1d1827;
+  --detail-btn-bg: rgba(29, 24, 39, 0.05);
+  --detail-btn-bg-quiet: rgba(29, 24, 39, 0.035);
+  --detail-code-block-bg: rgba(29, 24, 39, 0.06);
+  --detail-border: color-mix(in srgb, var(--detail-tint) 11%, transparent);
+  --detail-border-strong: color-mix(in srgb, var(--detail-tint) 22%, transparent);
+  --detail-fg: var(--color-fg);
+  --detail-fg-muted: var(--color-fg-muted);
+  --detail-fg-subtle: var(--color-fg-subtle);
+  --detail-accent: var(--color-primary);
+  --detail-accent-fg: var(--color-on-primary);
+  --detail-accent-soft: color-mix(
+    in srgb,
+    var(--color-primary) 13%,
+    transparent
+  );
+  --detail-accent-border: color-mix(
+    in srgb,
+    var(--color-primary) 42%,
+    transparent
+  );
+  --detail-ok-fg: var(--color-success);
+  --detail-ok-bg: color-mix(in srgb, var(--color-success) 14%, transparent);
+  --detail-ok-bg-hover: color-mix(in srgb, var(--color-success) 22%, transparent);
+  --detail-ok-border: color-mix(in srgb, var(--color-success) 38%, transparent);
+  --detail-ok-border-hover: color-mix(in srgb, var(--color-success) 58%, transparent);
+  --detail-ok-dot: var(--color-success);
+  --detail-warn-fg: var(--color-warning);
+  --detail-warn-tint: var(--color-warning);
+  --detail-warn-dot: var(--color-warning);
+  --detail-danger-fg: var(--color-danger);
+  --detail-danger-tint: var(--color-danger);
+  --detail-danger-dot: var(--color-danger);
+  --detail-info-fg: var(--color-info);
+  --detail-info-tint: var(--color-info);
+  --detail-info-tint-alt: var(--color-info);
+  --detail-shadow: 0 22px 60px rgba(24, 20, 34, 0.22), 0 2px 8px rgba(24, 20, 34, 0.12);
+  background: var(--detail-surface);
+  backdrop-filter: none;
+  color: var(--detail-fg);
+}
+
+html[data-scheme="light"][data-theme] .mod-detail-cover-fade {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--detail-surface) 22%, transparent) 0%,
+    color-mix(in srgb, var(--detail-surface) 78%, transparent) 58%,
+    var(--detail-surface) 100%
+  );
+}
+
+html[data-scheme="light"][data-theme] .popup-container.mod-detail-overlay {
+  background: var(--color-scrim);
+}
+
+/* ========================================================================== */
+/*                     Per-component light-scheme touch-ups                   */
+/* ========================================================================== */
+
+/* Status banners in Home.scss that baked pale-on-dark hues into the file. */
+html[data-scheme="light"] .home-page .home-updates-action[data-state="success"] {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 38%, transparent);
+}
+
+html[data-scheme="light"] .home-page .home-updates-action[data-state="error"] {
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 38%, transparent);
+}
+
+html[data-scheme="light"] .home-page .home-banner-icon,
+html[data-scheme="light"] .home-page .home-missing-icon {
+  color: var(--color-warning);
+}
+
+html[data-scheme="light"] .home-page .home-keyboard-input-error,
+html[data-scheme="light"] .home-page .home-launch-error-head {
+  color: var(--color-danger) !important;
+}
+
+html[data-scheme="light"] .home-page .home-keyboard-input-actions code {
+  border-color: color-mix(in srgb, var(--color-warning) 30%, transparent);
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
+  color: var(--color-warning);
+}
+
+html[data-scheme="light"] .home-page .home-keyboard-input-actions button {
+  border-color: color-mix(in srgb, var(--color-warning) 42%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
+}
+
+/* Crash assistant's amber-on-dark palette. */
+html[data-scheme="light"] .crash-popup-icon {
+  color: var(--color-warning);
+  border-color: color-mix(in srgb, var(--color-warning) 42%, transparent);
+}
+
+html[data-scheme="light"] .crash-exception {
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
+  color: var(--color-warning);
+}
+
+html[data-scheme="light"] .crash-suspect-main em,
+html[data-scheme="light"] .crash-suspect-main .crash-dependent-list {
+  color: var(--color-warning);
+}
+
+html[data-scheme="light"] .crash-update-badge,
+html[data-scheme="light"] .crash-everest-state .outdated {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+}
+
+/* Loenn page status hues. */
+html[data-scheme="light"] .loenn {
+  --loenn-success: var(--color-success);
+  --loenn-danger: var(--color-danger);
+}
+
+/* Checkerboard wells behind transparent previews. */
+html[data-scheme="light"] .multiplayer-emote-preview,
+html[data-scheme="light"] .miaonet-atlas-square-preview {
+  background-color: rgba(0, 0, 0, 0.025);
+  background-image:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.04) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.04) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.04) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.04) 75%);
+}
+
+/* Accent swatches: a white ring disappears on light surfaces. */
+html[data-scheme="light"] .accent-swatch {
+  border-color: color-mix(in srgb, var(--color-fg) 16%, transparent);
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--color-fg) 45%, transparent);
+  }
+
+  &.selected {
+    border-color: var(--color-surface-elevated);
+  }
+}
+
+html[data-scheme="light"] .accent-mode-dot {
+  border-color: color-mix(in srgb, var(--color-fg) 22%, transparent);
+}
+
+html[data-scheme="light"] .accent-native-picker.selected {
+  box-shadow: 0 0 0 2px var(--color-surface-elevated),
+    0 0 0 4px color-mix(in srgb, var(--color-fg) 24%, transparent);
+}
+
+/* The confirmation button in the Android warning popup used a near-black ink
+   tuned for the pale dark-mode warning tone. */
+html[data-scheme="light"] .android-mod-warning-confirm {
+  color: #ffffff;
+}
+
+/* Checked boxes draw the tick from an inline SVG in the dark-mode ink. Use a
+   white tick on light-scheme primary accents (also under Fluent's own rule). */
+html[data-scheme="light"] input[type="checkbox"]:checked,
+html[data-scheme="light"][data-theme="fluent"] input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3 3 7-7' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Search / recommended cards keep the photo-card look: the blurred backdrop
+   behind the title is a darkened image, so its text stays light in both
+   schemes (and a missing image falls back to a dark panel, not white). */
+html[data-scheme="light"] .mod .mod-info-backdrop {
+  background-color: #262330;
+}
+
+html[data-scheme="light"] .mod .info {
+  .name {
+    color: #ffffff;
+  }
+
+  .author {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .other,
+  .mod-stats {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .mod-stats .icon {
+    color: rgba(255, 255, 255, 0.66);
+  }
+
+  .mod-stats .mod-date-stat {
+    color: rgba(255, 255, 255, 0.86);
+  }
+}
+
+html[data-scheme="light"] .mod .mod-media {
+  background: #262330;
+}
+
+/* Selected danger chips mixed their text 15% towards white, which is nearly
+   invisible on a light card; keep the danger tone at full strength instead. */
+html[data-scheme="light"] .settings-page .type-chip-grid button.selected {
+  color: var(--color-danger);
+}

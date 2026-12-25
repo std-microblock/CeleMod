@@ -9,14 +9,30 @@ const THEME_CANVAS_RGB: Record<string, readonly [number, number, number]> = {
   "material-you": [20, 18, 24],
 };
 
+/** Light-scheme canvas colors, matching src/styles/scheme-light.scss. */
+const THEME_LIGHT_CANVAS_RGB: Record<
+  string,
+  readonly [number, number, number]
+> = {
+  vanilla: [244, 242, 248],
+  fluent: [243, 243, 243],
+  "material-you": [254, 247, 255],
+};
+
 export function resolveWebviewBackgroundColor(
   themeId: string,
-  options: { splashCovering: boolean; enableAcrylic: boolean },
+  options: {
+    splashCovering: boolean;
+    enableAcrylic: boolean;
+    scheme?: "dark" | "light";
+  },
 ): WindowRgba {
   if (!options.splashCovering && options.enableAcrylic) {
     return [0, 0, 0, 0];
   }
-  const [r, g, b] = THEME_CANVAS_RGB[themeId] ?? THEME_CANVAS_RGB.vanilla;
+  const palette =
+    options.scheme === "light" ? THEME_LIGHT_CANVAS_RGB : THEME_CANVAS_RGB;
+  const [r, g, b] = palette[themeId] ?? palette.vanilla;
   return [r, g, b, 255];
 }
 
