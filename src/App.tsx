@@ -150,6 +150,7 @@ export default function App() {
     resolveWebviewBackgroundColor(theme.theme, {
       splashCovering,
       enableAcrylic: theme.enableAcrylic,
+      scheme: theme.resolvedScheme,
     }),
   );
 
@@ -164,11 +165,17 @@ export default function App() {
     const color = resolveWebviewBackgroundColor(theme.theme, {
       splashCovering,
       enableAcrylic: theme.enableAcrylic,
+      scheme: theme.resolvedScheme,
     });
     void rpc.invoke("set_webview_background_color", { color }).catch(
       console.error,
     );
-  }, [splashCovering, theme.enableAcrylic, theme.theme]);
+  }, [
+    splashCovering,
+    theme.enableAcrylic,
+    theme.theme,
+    theme.resolvedScheme,
+  ]);
 
   useEffect(() => {
     void checkUpdate().catch(console.error);

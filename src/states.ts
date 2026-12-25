@@ -17,6 +17,11 @@ import {
   normalizeHexColor,
   type AccentColorMode,
 } from "./themes/accent";
+import {
+  DEFAULT_THEME_SCHEME,
+  normalizeThemeScheme,
+  type ThemeScheme,
+} from "./themes/scheme";
 import { rpc } from "./rpc";
 
 export interface BackendDep {
@@ -149,6 +154,7 @@ interface AppState {
   manageFontScale: FontScale;
   keyBindingsFontScale: FontScale;
   theme: ThemeId;
+  themeScheme: ThemeScheme;
   accentColorMode: AccentColorMode;
   customAccentColor: string;
   systemAccentColor: string | null;
@@ -195,6 +201,7 @@ interface AppState {
   setManageFontScale: (value: FontScale) => void;
   setKeyBindingsFontScale: (value: FontScale) => void;
   setTheme: (value: ThemeId) => void;
+  setThemeScheme: (value: ThemeScheme) => void;
   setAccentColorMode: (value: AccentColorMode) => void;
   setCustomAccentColor: (value: string) => void;
   setSystemAccentColor: (value: string | null) => void;
@@ -253,6 +260,7 @@ const setters = {
   setManageFontScale: "manageFontScale",
   setKeyBindingsFontScale: "keyBindingsFontScale",
   setTheme: "theme",
+  setThemeScheme: "themeScheme",
   setAccentColorMode: "accentColorMode",
   setCustomAccentColor: "customAccentColor",
   setSystemAccentColor: "systemAccentColor",
@@ -315,6 +323,7 @@ export const useAppStore = create<AppState>()(
         manageFontScale: 100,
         keyBindingsFontScale: 100,
         theme: DEFAULT_THEME_ID,
+        themeScheme: DEFAULT_THEME_SCHEME,
         accentColorMode: DEFAULT_ACCENT_COLOR_MODE,
         customAccentColor: DEFAULT_CUSTOM_ACCENT_COLOR,
         systemAccentColor: loadCachedSystemAccentColor(),
@@ -404,6 +413,7 @@ export const useAppStore = create<AppState>()(
             persisted.keyBindingsFontScale,
           ),
           theme: normalizeTheme(persisted.theme),
+          themeScheme: normalizeThemeScheme(persisted.themeScheme),
           accentColorMode: normalizeAccentColorMode(persisted.accentColorMode),
           customAccentColor: normalizeCustomAccentColor(
             persisted.customAccentColor,
@@ -463,6 +473,7 @@ export const useAppStore = create<AppState>()(
         manageFontScale,
         keyBindingsFontScale,
         theme,
+        themeScheme,
         accentColorMode,
         customAccentColor,
         modPageSource,
@@ -499,6 +510,7 @@ export const useAppStore = create<AppState>()(
         manageFontScale,
         keyBindingsFontScale,
         theme,
+        themeScheme,
         accentColorMode,
         customAccentColor,
         modPageSource,

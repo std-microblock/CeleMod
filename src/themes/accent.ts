@@ -216,6 +216,58 @@ export const MANAGED_ACCENT_PROPERTIES = [
   "--md-glow-tertiary",
 ] as const;
 
+/** Light canvas each theme paints its surfaces on, used for contrast checks. */
+export const LIGHT_CANVAS: Record<ThemeId, string> = {
+  vanilla: "#f5f3f8",
+  fluent: "#f3f3f3",
+  "material-you": "#fef7ff",
+};
+
+/**
+ * Deepens a color until it reaches `targetContrast` against `surfaceHex`.
+ * Used on light canvases, where pale system accents (pale yellows, pastel
+ * blues) would otherwise wash out against white surfaces.
+ */
+export function deepenForLightSurface(
+  hex: string,
+  surfaceHex: string,
+  targetContrast: number,
+): string {
+  const surface = parseHexRgb(surfaceHex);
+  const hsl = rgbToHsl(parseHexRgb(hex));
+  const sat = hsl.s < 0.14 ? hsl.s : clamp(hsl.s, 0.35, 0.9);
+  let candidate = normalizeHexColor(hex) ?? DEFAULT_CUSTOM_ACCENT_COLOR;
+  let lightness = hsl.l;
+  for (let step = 0; step < 48; step += 1) {
+    if (contrastRatio(parseHexRgb(candidate), surface) >= targetContrast) {
+      break;
+    }
+    lightness = Math.max(0.16, lightness - 0.025);
+    candidate = hslToHex({ h: hsl.h, s: sat, l: lightness });
+    if (lightness <= 0.16) break;
+  }
+  return candidate;
+}
+
+/**
+ * Ensures an accent color remains clearly legible on CeleMod's light canvases.
+ * System accents get deepened to a readable tone, while user-selected custom
+ * colors are preserved unless they are too pale to read on white surfaces.
+ */
+export function adaptAccentForLightSurface(
+  hex: string,
+  source: AccentColorMode,
+  surfaceHex = LIGHT_CANVAS.vanilla,
+): string {
+  const normalized = normalizeHexColor(hex) ?? DEFAULT_CUSTOM_ACCENT_COLOR;
+  if (source === "system") {
+    return deepenForLightSurface(normalized, surfaceHex, 4.2);
+  }
+  return deepenForLightSurface(normalized, surfaceHex, 2.6);
+}
+
+export type AccentScheme = "dark" | "light";
+
 export function resolveSeedAccentColor(
   themeId: ThemeId,
   mode: AccentColorMode,
@@ -242,11 +294,16 @@ export function resolveSeedAccentColor(
 export function deriveAccentTokens(
   themeId: ThemeId,
   seedHex: string,
-  options: { source?: AccentColorMode } = {},
+  options: { source?: AccentColorMode; scheme?: AccentScheme } = {},
 ): Record<string, string> {
   const source = options.source ?? "system";
+  const scheme = options.scheme ?? "dark";
   const normalized = normalizeHexColor(seedHex) ?? DEFAULT_CUSTOM_ACCENT_COLOR;
   const seedHsl = rgbToHsl(parseHexRgb(normalized));
+
+  if (themeId === "material-you" && scheme === "light") {
+    return deriveLightMaterialYouAccent(seedHsl, normalized, source);
+  }
 
   if (themeId === "material-you") {
     const primarySat = seedHsl.s < 0.1 ? seedHsl.s : clamp(seedHsl.s, 0.45, 0.85);
@@ -319,6 +376,10 @@ export function deriveAccentTokens(
     };
   }
 
+  if (scheme === "light") {
+    return deriveLightAccent(themeId, normalized, source);
+  }
+
   const adapted = adaptAccentForDarkSurface(normalized, source);
   const adaptedHsl = rgbToHsl(parseHexRgb(adapted));
 
@@ -388,6 +449,168 @@ export function deriveAccentTokens(
     "--focus-ring": `color-mix(in srgb, ${adapted} 72%, transparent)`,
   };
 }
+
+const deriveLightMaterialYouAccent = (
+  seedHsl: Hsl,
+  normalized: string,
+  source: AccentColorMode,
+): Record<string, string> => {
+  const primarySat = seedHsl.s < 0.1 ? seedHsl.s : clamp(seedHsl.s, 0.42, 0.82);
+  const surface = LIGHT_CANVAS["material-you"];
+  const seedContrast = contrastRatio(parseHexRgb(normalized), parseHexRgb(surface));
+  const mdPrimary =
+    source === "custom" && seedContrast >= 3.5
+      ? normalized
+      : deepenForLightSurface(normalized, surface, 4.6);
+  const mdOnPrimary = pickContrastInk(
+    mdPrimary,
+    hslToHex({ h: seedHsl.h, s: clamp(primarySat * 0.72, 0, 0.65), l: 0.14 }),
+    "#ffffff",
+  );
+  const mdPrimaryContainer = hslToHex({
+    h: seedHsl.h,
+    s: clamp(primarySat * 0.72, 0, 0.62),
+    l: 0.9,
+  });
+  const mdOnPrimaryContainer = hslToHex({
+    h: seedHsl.h,
+    s: clamp(primarySat * 0.85, 0, 0.85),
+    l: 0.12,
+  });
+  const secondarySat =
+    seedHsl.s < 0.1 ? seedHsl.s : clamp(seedHsl.s * 0.34, 0.12, 0.32);
+  const mdSecondary = hslToHex({ h: seedHsl.h, s: secondarySat, l: 0.4 });
+  const mdOnSecondary = pickContrastInk(
+    mdSecondary,
+    hslToHex({ h: seedHsl.h, s: secondarySat, l: 0.12 }),
+    "#ffffff",
+  );
+  const mdSecondaryContainer = hslToHex({
+    h: seedHsl.h,
+    s: clamp(secondarySat, 0.08, 0.3),
+    l: 0.9,
+  });
+  const mdOnSecondaryContainer = hslToHex({
+    h: seedHsl.h,
+    s: secondarySat,
+    l: 0.12,
+  });
+  const tertiaryHue = (seedHsl.h + 55) % 360;
+  const tertiarySat =
+    seedHsl.s < 0.1 ? 0.08 : clamp(seedHsl.s * 0.62, 0.28, 0.62);
+  const mdTertiary = hslToHex({ h: tertiaryHue, s: tertiarySat, l: 0.4 });
+  const mdOnTertiary = pickContrastInk(
+    mdTertiary,
+    hslToHex({ h: tertiaryHue, s: tertiarySat, l: 0.12 }),
+    "#ffffff",
+  );
+
+  const glowPrimaryRgb = hslToRgb({
+    h: seedHsl.h,
+    s: clamp(primarySat * 0.6, 0, 0.55),
+    l: 0.72,
+  });
+  const glowTertiaryRgb = parseHexRgb(mdTertiary);
+
+  return {
+    "--md-primary": mdPrimary,
+    "--md-on-primary": mdOnPrimary,
+    "--md-primary-container": mdPrimaryContainer,
+    "--md-on-primary-container": mdOnPrimaryContainer,
+    "--md-secondary": mdSecondary,
+    "--md-on-secondary": mdOnSecondary,
+    "--md-secondary-container": mdSecondaryContainer,
+    "--md-on-secondary-container": mdOnSecondaryContainer,
+    "--md-tertiary": mdTertiary,
+    "--md-on-tertiary": mdOnTertiary,
+    "--md-glow-primary": `rgb(${glowPrimaryRgb.r} ${glowPrimaryRgb.g} ${glowPrimaryRgb.b} / 22%)`,
+    "--md-glow-tertiary": `rgb(${glowTertiaryRgb.r} ${glowTertiaryRgb.g} ${glowTertiaryRgb.b} / 10%)`,
+    "--primary": mdPrimary,
+    "--color-primary": mdPrimary,
+    "--color-on-primary": mdOnPrimary,
+    "--color-primary-hover": `color-mix(in srgb, ${mdPrimary} 92%, #000000)`,
+    "--color-primary-active": `color-mix(in srgb, ${mdPrimary} 84%, #000000)`,
+    "--color-primary-soft": `color-mix(in srgb, ${mdPrimary} 14%, transparent)`,
+    "--color-primary-border": `color-mix(in srgb, ${mdPrimary} 44%, transparent)`,
+    "--color-primary-text": mdPrimary,
+    "--focus-ring": `color-mix(in srgb, ${mdPrimary} 62%, transparent)`,
+  };
+};
+
+const deriveLightAccent = (
+  themeId: ThemeId,
+  normalized: string,
+  source: AccentColorMode,
+): Record<string, string> => {
+  const adapted = adaptAccentForLightSurface(
+    normalized,
+    source,
+    LIGHT_CANVAS[themeId],
+  );
+  const adaptedHsl = rgbToHsl(parseHexRgb(adapted));
+  const hover = hslToHex({
+    h: adaptedHsl.h,
+    s: adaptedHsl.s,
+    l: clamp(adaptedHsl.l - 0.05, 0.18, 0.6),
+  });
+  const pressed = hslToHex({
+    h: adaptedHsl.h,
+    s: adaptedHsl.s,
+    l: clamp(adaptedHsl.l - 0.1, 0.12, 0.55),
+  });
+
+  if (themeId === "fluent") {
+    const lightInk = "#ffffff";
+    const darkInk = hslToHex({
+      h: adaptedHsl.h,
+      s: clamp(adaptedHsl.s * 0.72, 0, 0.72),
+      l: 0.11,
+    });
+    const onAccent = pickContrastInk(adapted, darkInk, lightInk);
+    const glow1 = hslToRgb({
+      h: adaptedHsl.h,
+      s: clamp(adaptedHsl.s * 0.45, 0, 0.45),
+      l: 0.68,
+    });
+    const glow2 = hslToRgb({
+      h: (adaptedHsl.h + 18) % 360,
+      s: clamp(adaptedHsl.s * 0.65, 0, 0.65),
+      l: 0.72,
+    });
+    return {
+      "--fluent-accent": adapted,
+      "--fluent-accent-hover": hover,
+      "--fluent-accent-pressed": pressed,
+      "--fluent-accent-fg": onAccent,
+      "--fluent-focus": adapted,
+      "--fluent-ambient-glow-1": `rgba(${glow1.r}, ${glow1.g}, ${glow1.b}, 0.5)`,
+      "--fluent-ambient-glow-2": `rgba(${glow2.r}, ${glow2.g}, ${glow2.b}, 0.42)`,
+      "--primary": adapted,
+      "--color-primary": adapted,
+      "--color-on-primary": onAccent,
+      "--color-primary-hover": hover,
+      "--color-primary-active": pressed,
+      "--color-primary-soft": `color-mix(in srgb, ${adapted} 12%, transparent)`,
+      "--color-primary-border": `color-mix(in srgb, ${adapted} 42%, transparent)`,
+      "--color-primary-text": adapted,
+      "--focus-ring": adapted,
+    };
+  }
+
+  // Vanilla theme, light canvas
+  const onPrimary = pickContrastInk(adapted, "#130f1c", "#ffffff");
+  return {
+    "--primary": adapted,
+    "--color-primary": adapted,
+    "--color-on-primary": onPrimary,
+    "--color-primary-hover": hover,
+    "--color-primary-active": pressed,
+    "--color-primary-soft": `color-mix(in srgb, ${adapted} 13%, transparent)`,
+    "--color-primary-border": `color-mix(in srgb, ${adapted} 40%, transparent)`,
+    "--color-primary-text": `color-mix(in srgb, ${adapted} 80%, var(--color-fg))`,
+    "--focus-ring": `color-mix(in srgb, ${adapted} 62%, transparent)`,
+  };
+};
 
 export function applyAccentTokensToRoot(
   root: HTMLElement,

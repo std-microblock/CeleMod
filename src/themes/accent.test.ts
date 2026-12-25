@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   adaptAccentForDarkSurface,
+  adaptAccentForLightSurface,
   contrastRatio,
   deriveAccentTokens,
   normalizeHexColor,
@@ -82,5 +83,66 @@ describe("theme accent color engine", () => {
         parseHexRgb(tokens["--md-on-primary"]),
       ),
     ).toBeGreaterThan(4.5);
+  });
+
+  test("light scheme deepens pale accents and keeps dark ones", () => {
+    const lightSurface = parseHexRgb("#f5f3f8");
+    for (const seed of [
+      "#f0b354",
+      "#ffd166",
+      "#002060",
+      "#595959",
+      "#2563eb",
+      "#60cdff",
+    ]) {
+      const adapted = adaptAccentForLightSurface(seed, "system");
+      expect(
+        contrastRatio(parseHexRgb(adapted), lightSurface),
+      ).toBeGreaterThan(4);
+    }
+    // A deep custom accent stays exactly as picked in light mode.
+    const tokens = deriveAccentTokens("vanilla", "#2563eb", {
+      source: "custom",
+      scheme: "light",
+    });
+    expect(tokens["--color-primary"]).toBe("#2563eb");
+    expect(tokens["--color-primary-hover"]).not.toBe("#2563eb");
+  });
+
+  test("light Material You and Fluent tokens stay legible on light canvases", () => {
+    const my = deriveAccentTokens("material-you", "#4ec990", {
+      source: "custom",
+      scheme: "light",
+    });
+    expect(
+      contrastRatio(
+        parseHexRgb(my["--md-primary"]),
+        parseHexRgb("#fef7ff"),
+      ),
+    ).toBeGreaterThan(4);
+    expect(
+      contrastRatio(
+        parseHexRgb(my["--md-primary"]),
+        parseHexRgb(my["--md-on-primary"]),
+      ),
+    ).toBeGreaterThan(4.5);
+    expect(
+      contrastRatio(
+        parseHexRgb(my["--md-primary-container"]),
+        parseHexRgb(my["--md-on-primary-container"]),
+      ),
+    ).toBeGreaterThan(7);
+    expect(my["--color-primary-soft"]).toContain("14%");
+
+    const fluent = deriveAccentTokens("fluent", "#60cdff", {
+      source: "custom",
+      scheme: "light",
+    });
+    expect(
+      contrastRatio(
+        parseHexRgb(fluent["--fluent-accent"]),
+        parseHexRgb("#f3f3f3"),
+      ),
+    ).toBeGreaterThan(2.6);
   });
 });

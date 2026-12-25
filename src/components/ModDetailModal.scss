@@ -31,10 +31,10 @@
   --detail-topbar-height: 52px;
   --detail-surface: #18181c;
   --detail-surface-raised: #222228;
-  --detail-surface-subtle: rgba(255, 255, 255, 0.04);
-  --detail-surface-hover: rgba(255, 255, 255, 0.075);
-  --detail-border: rgba(255, 255, 255, 0.09);
-  --detail-border-strong: rgba(255, 255, 255, 0.16);
+  --detail-surface-subtle: color-mix(in srgb, var(--detail-tint) 4%, transparent);
+  --detail-surface-hover: color-mix(in srgb, var(--detail-tint) 8%, transparent);
+  --detail-border: color-mix(in srgb, var(--detail-tint) 9%, transparent);
+  --detail-border-strong: color-mix(in srgb, var(--detail-tint) 16%, transparent);
   --detail-radius: 16px;
   --detail-radius-sm: 10px;
   --detail-fg: #{theme.$fg};
@@ -44,6 +44,27 @@
   --detail-accent-fg: #ffffff;
   --detail-accent-soft: #{color.change(theme.$primary, $alpha: 0.16)};
   --detail-accent-border: #{color.change(theme.$primary, $alpha: 0.42)};
+  /* Light-mode hooks: `--detail-tint` feeds every translucent hairline/fill,
+     the tone vars replace the hard-coded dark-palette status colours. */
+  --detail-tint: #ffffff;
+  --detail-btn-bg: rgba(16, 17, 22, 0.34);
+  --detail-btn-bg-quiet: rgba(16, 17, 22, 0.22);
+  --detail-code-block-bg: rgba(0, 0, 0, 0.24);
+  --detail-ok-fg: #93e8b7;
+  --detail-ok-bg: rgba(65, 184, 117, 0.16);
+  --detail-ok-bg-hover: rgba(65, 184, 117, 0.24);
+  --detail-ok-border: rgba(82, 206, 134, 0.36);
+  --detail-ok-border-hover: rgba(82, 206, 134, 0.56);
+  --detail-ok-dot: #6ad491;
+  --detail-warn-fg: #ffd58c;
+  --detail-warn-tint: rgb(255, 198, 109);
+  --detail-warn-dot: #ffc66d;
+  --detail-danger-fg: #ffa2b0;
+  --detail-danger-tint: rgb(239, 89, 111);
+  --detail-danger-dot: #ef596f;
+  --detail-info-fg: #8ccfff;
+  --detail-info-tint: rgb(66, 165, 245);
+  --detail-info-tint-alt: rgb(96, 190, 255);
   --detail-shadow:
     0 26px 72px rgba(0, 0, 0, 0.58), 0 2px 10px rgba(0, 0, 0, 0.32);
 
@@ -167,9 +188,9 @@
   min-height: 30px;
   padding: 0 10px;
   gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--detail-tint) 14%, transparent);
   border-radius: 8px;
-  background: rgba(16, 17, 22, 0.34);
+  background: var(--detail-btn-bg);
   color: var(--detail-fg);
   font-size: 11.5px;
   font-weight: 550;
@@ -189,7 +210,7 @@
 
   &:hover {
     border-color: var(--detail-border-strong);
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--detail-tint) 14%, transparent);
     color: var(--detail-fg);
   }
 
@@ -198,13 +219,13 @@
   }
 
   &.secondary-link {
-    background: rgba(16, 17, 22, 0.22);
-    border-color: rgba(255, 255, 255, 0.08);
+    background: var(--detail-btn-bg-quiet);
+    border-color: color-mix(in srgb, var(--detail-tint) 8%, transparent);
     color: var(--detail-fg-muted);
 
     &:hover {
       border-color: var(--detail-border-strong);
-      background: rgba(255, 255, 255, 0.12);
+      background: color-mix(in srgb, var(--detail-tint) 12%, transparent);
       color: var(--detail-fg);
     }
   }
@@ -218,9 +239,9 @@
   min-height: 32px;
   padding: 0;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--detail-tint) 10%, transparent);
   border-radius: 8px;
-  background: rgba(16, 17, 22, 0.28);
+  background: var(--detail-btn-bg-quiet);
   color: var(--detail-fg-muted);
   cursor: pointer;
   transition:
@@ -236,7 +257,7 @@
 
   &:hover {
     border-color: var(--detail-border-strong);
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--detail-tint) 14%, transparent);
     color: var(--detail-fg);
   }
 
@@ -323,7 +344,7 @@
   height: 92px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid color-mix(in srgb, var(--detail-tint) 16%, transparent);
   border-radius: 12px;
   background: var(--detail-surface-raised);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
@@ -393,12 +414,12 @@
   }
 
   &.tone-neutral {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--detail-tint) 8%, transparent);
     color: var(--detail-fg);
   }
 
   &.tone-subtle {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--detail-tint) 5%, transparent);
     color: var(--detail-fg-muted);
   }
 
@@ -408,27 +429,27 @@
   }
 
   &.tone-success {
-    background: rgba(65, 184, 117, 0.16);
-    color: #93e8b7;
+    background: var(--detail-ok-bg);
+    color: var(--detail-ok-fg);
   }
 
   &.tone-warning {
-    background: rgba(255, 198, 109, 0.14);
-    color: #ffd58c;
+    background: color-mix(in srgb, var(--detail-warn-tint) 14%, transparent);
+    color: var(--detail-warn-fg);
   }
 
   &.tone-danger {
-    background: rgba(239, 89, 111, 0.15);
-    color: #ffa2b0;
+    background: color-mix(in srgb, var(--detail-danger-tint) 15%, transparent);
+    color: var(--detail-danger-fg);
   }
 
   &.tone-info {
-    background: rgba(66, 165, 245, 0.15);
-    color: #8ccfff;
+    background: color-mix(in srgb, var(--detail-info-tint) 15%, transparent);
+    color: var(--detail-info-fg);
   }
 
   &.clickable {
-    border: 1px solid rgba(255, 198, 109, 0.34);
+    border: 1px solid color-mix(in srgb, var(--detail-warn-tint) 34%, transparent);
     cursor: pointer;
     transition:
       filter var(--motion-fast, 140ms) ease,
@@ -481,7 +502,7 @@
   .byline-code {
     padding: 1px 6px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.065);
+    background: color-mix(in srgb, var(--detail-tint) 6%, transparent);
     color: var(--detail-fg-muted);
     font-family:
       ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
@@ -574,47 +595,47 @@
 
   &.is-installed,
   &.is-enabled {
-    border-color: rgba(82, 206, 134, 0.36);
-    background: rgba(65, 184, 117, 0.16);
-    color: #93e8b7;
+    border-color: var(--detail-ok-border);
+    background: var(--detail-ok-bg);
+    color: var(--detail-ok-fg);
 
     &:hover:not(:disabled) {
-      border-color: rgba(82, 206, 134, 0.56);
-      background: rgba(65, 184, 117, 0.24);
+      border-color: var(--detail-ok-border-hover);
+      background: var(--detail-ok-bg-hover);
     }
   }
 
   &.is-info,
   &.is-active {
-    border-color: rgba(96, 190, 255, 0.36);
-    background: rgba(66, 165, 245, 0.15);
-    color: #96d4ff;
+    border-color: color-mix(in srgb, var(--detail-info-tint-alt) 36%, transparent);
+    background: color-mix(in srgb, var(--detail-info-tint) 15%, transparent);
+    color: var(--detail-info-fg);
 
     &:hover:not(:disabled) {
-      border-color: rgba(96, 190, 255, 0.56);
-      background: rgba(66, 165, 245, 0.24);
+      border-color: color-mix(in srgb, var(--detail-info-tint-alt) 56%, transparent);
+      background: color-mix(in srgb, var(--detail-info-tint) 24%, transparent);
     }
   }
 
   &.is-warning {
-    border-color: rgba(255, 198, 109, 0.44);
-    background: rgba(255, 198, 109, 0.18);
-    color: #ffdc9c;
+    border-color: color-mix(in srgb, var(--detail-warn-tint) 44%, transparent);
+    background: color-mix(in srgb, var(--detail-warn-tint) 18%, transparent);
+    color: var(--detail-warn-fg);
 
     &:hover:not(:disabled) {
-      border-color: rgba(255, 198, 109, 0.68);
-      background: rgba(255, 198, 109, 0.26);
+      border-color: color-mix(in srgb, var(--detail-warn-tint) 68%, transparent);
+      background: color-mix(in srgb, var(--detail-warn-tint) 26%, transparent);
     }
   }
 
   &.is-danger {
-    border-color: rgba(239, 89, 111, 0.44);
-    background: rgba(239, 89, 111, 0.18);
-    color: #ffadb9;
+    border-color: color-mix(in srgb, var(--detail-danger-tint) 44%, transparent);
+    background: color-mix(in srgb, var(--detail-danger-tint) 18%, transparent);
+    color: var(--detail-danger-fg);
 
     &:hover:not(:disabled) {
-      border-color: rgba(239, 89, 111, 0.68);
-      background: rgba(239, 89, 111, 0.28);
+      border-color: color-mix(in srgb, var(--detail-danger-tint) 68%, transparent);
+      background: color-mix(in srgb, var(--detail-danger-tint) 28%, transparent);
     }
   }
 
@@ -626,9 +647,9 @@
     color: var(--detail-fg-subtle);
 
     &:hover:not(:disabled) {
-      border-color: rgba(239, 89, 111, 0.34);
-      background: rgba(239, 89, 111, 0.14);
-      color: #ffa2b0;
+      border-color: color-mix(in srgb, var(--detail-danger-tint) 34%, transparent);
+      background: color-mix(in srgb, var(--detail-danger-tint) 14%, transparent);
+      color: var(--detail-danger-fg);
     }
   }
 }
@@ -779,7 +800,7 @@
   border-radius: 50%;
 
   &.tone-warning {
-    background: #ffc66d;
+    background: var(--detail-warn-dot);
   }
 
   &.tone-danger {
@@ -849,17 +870,17 @@
   height: 26px;
   min-height: 26px;
   padding: 0 10px;
-  border: 1px solid rgba(255, 198, 109, 0.36);
+  border: 1px solid color-mix(in srgb, var(--detail-warn-tint) 36%, transparent);
   border-radius: 6px;
-  background: rgba(255, 198, 109, 0.12);
-  color: #ffd58c;
+  background: color-mix(in srgb, var(--detail-warn-tint) 12%, transparent);
+  color: var(--detail-warn-fg);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--motion-fast, 140ms) ease;
 
   &:hover {
-    background: rgba(255, 198, 109, 0.22);
+    background: color-mix(in srgb, var(--detail-warn-tint) 22%, transparent);
   }
 }
 
@@ -916,41 +937,41 @@
   }
 
   &.tone-warning {
-    border-left-color: #ffc66d;
-    background: rgba(255, 198, 109, 0.06);
+    border-left-color: var(--detail-warn-dot);
+    background: color-mix(in srgb, var(--detail-warn-tint) 6%, transparent);
 
     > .icon,
     .callout-text strong {
-      color: #ffd58c;
+      color: var(--detail-warn-fg);
     }
 
     button {
-      border: 1px solid rgba(255, 198, 109, 0.36);
-      background: rgba(255, 198, 109, 0.14);
-      color: #ffe0a8;
+      border: 1px solid color-mix(in srgb, var(--detail-warn-tint) 36%, transparent);
+      background: color-mix(in srgb, var(--detail-warn-tint) 14%, transparent);
+      color: var(--detail-warn-fg);
 
       &:hover {
-        background: rgba(255, 198, 109, 0.24);
+        background: color-mix(in srgb, var(--detail-warn-tint) 24%, transparent);
       }
     }
   }
 
   &.tone-danger {
     border-left-color: #ef596f;
-    background: rgba(239, 89, 111, 0.06);
+    background: color-mix(in srgb, var(--detail-danger-tint) 6%, transparent);
 
     > .icon,
     .callout-text strong {
-      color: #ffa2b0;
+      color: var(--detail-danger-fg);
     }
 
     button {
-      border: 1px solid rgba(239, 89, 111, 0.38);
-      background: rgba(239, 89, 111, 0.16);
-      color: #ffbec8;
+      border: 1px solid color-mix(in srgb, var(--detail-danger-tint) 38%, transparent);
+      background: color-mix(in srgb, var(--detail-danger-tint) 16%, transparent);
+      color: var(--detail-danger-fg);
 
       &:hover {
-        background: rgba(239, 89, 111, 0.26);
+        background: color-mix(in srgb, var(--detail-danger-tint) 26%, transparent);
       }
     }
   }
@@ -1190,7 +1211,7 @@
   code {
     padding: 1px 6px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.075);
+    background: color-mix(in srgb, var(--detail-tint) 8%, transparent);
     font-family:
       ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     font-size: 0.88em;
@@ -1201,7 +1222,7 @@
     padding: 12px 14px;
     overflow-x: auto;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.24);
+    background: var(--detail-code-block-bg);
 
     code {
       padding: 0;
@@ -1291,7 +1312,7 @@
   .Spoiler {
     padding: 1px 6px;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--detail-tint) 14%, transparent);
     color: transparent;
     cursor: pointer;
     user-select: none;
@@ -1300,7 +1321,7 @@
       background-color var(--motion-fast, 140ms) ease;
 
     &.is-revealed {
-      background: rgba(255, 255, 255, 0.06);
+      background: color-mix(in srgb, var(--detail-tint) 6%, transparent);
       color: inherit;
       user-select: text;
     }
@@ -1320,7 +1341,7 @@
   height: 11px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.075);
+  background: color-mix(in srgb, var(--detail-tint) 8%, transparent);
 
   &::after {
     position: absolute;
@@ -1328,7 +1349,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(255, 255, 255, 0.09),
+      color-mix(in srgb, var(--detail-tint) 9%, transparent),
       transparent
     );
     transform: translateX(-100%);
@@ -1406,8 +1427,8 @@
 
   &.is-warning {
     padding: 7px 0 7px 12px;
-    border-left: 2px solid rgba(255, 198, 109, 0.72);
-    color: #ffd897;
+    border-left: 2px solid color-mix(in srgb, var(--detail-warn-tint) 72%, transparent);
+    color: var(--detail-warn-fg);
   }
 }
 
@@ -1538,7 +1559,7 @@
   }
 
   &.is-installed .file-row-icon {
-    color: #7ee0a8;
+    color: var(--detail-ok-fg);
   }
 
   .file-row-body {
@@ -1705,13 +1726,13 @@
   }
 
   &.is-healthy .dep-status-dot {
-    background: #6ad491;
+    background: var(--detail-ok-dot);
   }
 
   &.is-version-mismatch .dep-status-dot,
   &.is-disabled .dep-status-dot,
   &.is-optional-missing .dep-status-dot {
-    background: #ffc66d;
+    background: var(--detail-warn-dot);
   }
 
   &.is-missing .dep-status-dot {
@@ -1763,7 +1784,7 @@
       color: var(--detail-fg-muted);
 
       &.is-outdated {
-        color: #ffd58c;
+        color: var(--detail-warn-fg);
       }
     }
   }
@@ -1784,15 +1805,15 @@
     }
 
     &.tone-success {
-      color: #84dfb0;
+      color: var(--detail-ok-fg);
     }
 
     &.tone-warning {
-      color: #ffd58c;
+      color: var(--detail-warn-fg);
     }
 
     &.tone-danger {
-      color: #ffa2b0;
+      color: var(--detail-danger-fg);
     }
   }
 
@@ -1835,23 +1856,23 @@
     }
 
     &.is-warning {
-      border-color: rgba(255, 198, 109, 0.36);
-      background: rgba(255, 198, 109, 0.14);
-      color: #ffdc9c;
+      border-color: color-mix(in srgb, var(--detail-warn-tint) 36%, transparent);
+      background: color-mix(in srgb, var(--detail-warn-tint) 14%, transparent);
+      color: var(--detail-warn-fg);
 
       &:hover:not(:disabled) {
-        border-color: rgba(255, 198, 109, 0.56);
-        background: rgba(255, 198, 109, 0.24);
+        border-color: color-mix(in srgb, var(--detail-warn-tint) 56%, transparent);
+        background: color-mix(in srgb, var(--detail-warn-tint) 24%, transparent);
       }
     }
 
     &.is-danger {
-      border-color: rgba(239, 89, 111, 0.36);
-      background: rgba(239, 89, 111, 0.14);
-      color: #ffaab6;
+      border-color: color-mix(in srgb, var(--detail-danger-tint) 36%, transparent);
+      background: color-mix(in srgb, var(--detail-danger-tint) 14%, transparent);
+      color: var(--detail-danger-fg);
 
       &:hover:not(:disabled) {
-        background: rgba(239, 89, 111, 0.24);
+        background: color-mix(in srgb, var(--detail-danger-tint) 24%, transparent);
       }
     }
 
@@ -1904,7 +1925,7 @@
   }
 
   &.is-enabled .rev-dot {
-    background: #6ad491;
+    background: var(--detail-ok-dot);
   }
 
   &:hover {
@@ -2037,7 +2058,7 @@
       padding: 0 10px;
       border: 1px solid var(--detail-accent-border);
       border-radius: 6px;
-      background: rgba(0, 0, 0, 0.24);
+      background: var(--detail-code-block-bg);
       color: var(--detail-fg);
       font-size: 12.5px;
       outline: none;
@@ -2095,7 +2116,7 @@
   }
 
   &.is-enabled .dup-status-dot {
-    background: #6ad491;
+    background: var(--detail-ok-dot);
   }
 
   code {
@@ -2124,7 +2145,7 @@
     white-space: nowrap;
 
     &.tone-success {
-      color: #84dfb0;
+      color: var(--detail-ok-fg);
     }
 
     &.tone-subtle {

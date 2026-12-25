@@ -4,27 +4,45 @@
     fluent: [32, 32, 32],
     "material-you": [20, 18, 24],
   };
+  const themeLightCanvasRgb = {
+    vanilla: [244, 242, 248],
+    fluent: [243, 243, 243],
+    "material-you": [254, 247, 255],
+  };
 
   let theme = "vanilla";
+  let scheme = "dark";
   try {
     const raw = window.localStorage.getItem("celemod-preferences");
     if (raw) {
-      const persisted = JSON.parse(raw)?.state?.theme;
+      const state = JSON.parse(raw)?.state;
+      const persisted = state?.theme;
       if (persisted in themeCanvasRgb) {
         theme = persisted;
         document.documentElement.setAttribute("data-theme", persisted);
+      }
+      const persistedScheme = state?.themeScheme;
+      if (persistedScheme === "light") scheme = "light";
+      else if (persistedScheme === "system") {
+        const prefersLight =
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-color-scheme: light)").matches;
+        scheme = prefersLight ? "light" : "dark";
       }
     }
   } catch {
     // Ignore storage access errors and keep the default Vanilla canvas.
   }
+  document.documentElement.setAttribute("data-scheme", scheme);
 
   window.__CELEMOD_BOOT_SPIN_START__ = performance.now();
 
   const tauri = window.__TAURI_INTERNALS__;
   if (!tauri || typeof tauri.invoke !== "function") return;
 
-  const [r, g, b] = themeCanvasRgb[theme];
+  const palette =
+    scheme === "light" ? themeLightCanvasRgb : themeCanvasRgb;
+  const [r, g, b] = palette[theme] ?? palette.vanilla;
   const backgroundColor = [r, g, b, 255];
   let revealed = false;
   let observer = null;
