@@ -419,6 +419,21 @@ pub fn get_mod_category(name: &str) -> Option<String> {
 static MAGIC_STR: &str = "EverestBuild";
 static MAGIC_STR_ONLY_ORIGIN_EXE: &str = "_StarJumpEnd+<StartCirclingPlayer>";
 
+/// The vanilla `Celeste.exe` is the executable that gets launched directly, so
+/// it decides whether Everest is installed. Steam's "verify integrity of game
+/// files" restores that original exe (which carries `MAGIC_STR_ONLY_ORIGIN_EXE`)
+/// but leaves `Celeste.dll` / `Celeste.Mod.mm.dll` from the previous install
+/// behind. Those leftovers must not make a verified vanilla directory look like
+/// an installed Everest: the UI would claim a version while launching starts
+/// plain Celeste. Olympus reads the version from the game assembly itself, so it
+/// never sees Everest on a vanilla exe either.
+fn exe_is_vanilla_celeste(game_path: &Path) -> bool {
+    std::fs::read(game_path.join("Celeste.exe")).is_ok_and(|data| {
+        data.windows(MAGIC_STR_ONLY_ORIGIN_EXE.len())
+            .any(|window| window == MAGIC_STR_ONLY_ORIGIN_EXE.as_bytes())
+    })
+}
+
 pub fn get_everest_version(game_path: &str) -> Option<i32> {
     fn check_file(path: PathBuf) -> Option<i32> {
         crate::logging::info(format_args!("Checking {}", path.display()));
@@ -437,18 +452,16 @@ pub fn get_everest_version(game_path: &str) -> Option<i32> {
 
     let game_path = Path::new(game_path);
 
-    check_file(game_path.join("Celeste.exe"))
-        .or_else(|| {
-            if let Ok(data) = std::fs::read(game_path.join("Celeste.exe"))
-                && data
-                    .windows(MAGIC_STR_ONLY_ORIGIN_EXE.len())
-                    .any(|window| window == MAGIC_STR_ONLY_ORIGIN_EXE.as_bytes())
-            {
-                None
-            } else {
-                check_file(game_path.join("Celeste.dll"))
-            }
-        })
+    if let Some(version) = check_file(game_path.join("Celeste.exe")) {
+        return Some(version);
+    }
+    // An unpatched exe means nothing is installed, even if a verified-vanilla
+    // directory still holds the previous install's Celeste.dll / Celeste.Mod.mm.dll.
+    if exe_is_vanilla_celeste(game_path) {
+        return None;
+    }
+
+    check_file(game_path.join("Celeste.dll"))
         // Locally-built / development Everest packages do not necessarily embed
         // the EverestBuild marker. Celeste.Mod.mm.dll is an Everest-specific
         // installation artifact, so treat it as an installed development build.
@@ -461,6 +474,9 @@ const EVEREST_PARALLEL_LOAD_MARKERS: [&[u8]; 2] = [
 ];
 
 pub fn is_everest_ultra(game_path: &Path) -> bool {
+    if exe_is_vanilla_celeste(game_path) {
+        return false;
+    }
     std::fs::read(game_path.join("Celeste.Mod.mm.dll")).is_ok_and(|bytes| {
         EVEREST_PARALLEL_LOAD_MARKERS
             .iter()
@@ -999,6 +1015,53 @@ mod tests {
 
         std::fs::write(&binary, b"ordinary Everest binary")
             .expect("test binary should be replaced");
+        assert!(!is_everest_ultra(&root));
+
+        std::fs::remove_dir_all(root).expect("test directory should be removed");
+    }
+
+    #[test]
+    fn vanilla_exe_with_leftover_everest_files_is_not_installed() {
+        // Steam's "verify integrity of game files" restores the original
+        // Celeste.exe but keeps Celeste.dll / Celeste.Mod.mm.dll around. The
+        // launcher runs Celeste.exe, so this directory must read as vanilla.
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time must be after Unix epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "celemod-everest-leftover-test-{}-{unique}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("test directory should be created");
+
+        std::fs::write(
+            root.join("Celeste.dll"),
+            b"prefix\0EverestBuild6823\0suffix",
+        )
+        .expect("Celeste.dll should be written");
+        std::fs::write(
+            root.join("Celeste.Mod.mm.dll"),
+            b"prefix\0EVEREST_PARALLEL_LOAD\0suffix",
+        )
+        .expect("Celeste.Mod.mm.dll should be written");
+
+        // Patched native exe (Piton apphost, no original marker): Everest is installed.
+        std::fs::write(root.join("Celeste.exe"), b"piton apphost")
+            .expect("patched Celeste.exe should be written");
+        assert_eq!(
+            super::get_everest_version(&root.to_string_lossy()),
+            Some(6823)
+        );
+        assert!(is_everest_ultra(&root));
+
+        // Verified vanilla exe (carries the original marker): nothing is installed.
+        std::fs::write(
+            root.join("Celeste.exe"),
+            format!("vanilla\0{}\0assembly", super::MAGIC_STR_ONLY_ORIGIN_EXE),
+        )
+        .expect("vanilla Celeste.exe should be written");
+        assert_eq!(super::get_everest_version(&root.to_string_lossy()), None);
         assert!(!is_everest_ultra(&root));
 
         std::fs::remove_dir_all(root).expect("test directory should be removed");
