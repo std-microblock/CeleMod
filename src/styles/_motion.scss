@@ -34,10 +34,12 @@
   }
 }
 
+// `--ui-popover-shift` / `--ui-popover-exit-shift` let a popover that flips
+// above its trigger slide in from below without swapping its animation.
 @keyframes ui-popover-in {
   from {
     opacity: 0;
-    transform: translateY(-5px) scale(0.97);
+    transform: translateY(var(--ui-popover-shift, -5px)) scale(0.97);
   }
   to {
     opacity: 1;
@@ -52,7 +54,7 @@
   }
   to {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(var(--ui-popover-exit-shift, -4px)) scale(0.97);
   }
 }
 

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -74,6 +75,10 @@ import {
   isPinnedToModOptions,
   toggleModOptionsPin,
 } from "../modOptionsOrder";
+import {
+  type ModRowMenuLayout,
+  resolveModRowMenuLayout,
+} from "../modRowMenuPlacement";
 import { rpc } from "../rpc";
 
 type ModListCheck = {
@@ -695,6 +700,10 @@ const ManageTreeNode = ({
   const setOpenMenuName = useManageStore((state) => state.setOpenMenuName);
   const [editingComment, setEditingComment] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
+  const [menuLayout, setMenuLayout] = useState<ModRowMenuLayout>({
+    placement: "down",
+    maxHeight: null,
+  });
   const menuRef = useRef<HTMLDivElement>(null);
   const instanceId = JSON.stringify([...path, name]);
   const menuOpen =
@@ -705,6 +714,42 @@ const ManageTreeNode = ({
     menuOpen,
     120,
   );
+
+  useLayoutEffect(() => {
+    if (!menuOpen || !menuMounted) return;
+    const anchor = menuRef.current;
+    const menu = anchor?.querySelector<HTMLElement>(".mod-row-menu");
+    if (!anchor || !menu) return;
+    const scroller = anchor.closest<HTMLElement>(".manage-tree-scroll");
+    const update = () => {
+      const anchorRect = anchor.getBoundingClientRect();
+      const bounds = scroller
+        ? scroller.getBoundingClientRect()
+        : { top: 0, bottom: window.innerHeight };
+      // scrollHeight ignores the height cap applied below, so the next pass
+      // still measures the menu's full height.
+      const border = menu.offsetHeight - menu.clientHeight;
+      const next = resolveModRowMenuLayout({
+        anchorTop: anchorRect.top,
+        anchorBottom: anchorRect.bottom,
+        menuHeight: menu.scrollHeight + border,
+        boundsTop: bounds.top,
+        boundsBottom: bounds.bottom,
+      });
+      setMenuLayout((prev) =>
+        prev.placement === next.placement && prev.maxHeight === next.maxHeight
+          ? prev
+          : next,
+      );
+    };
+    update();
+    scroller?.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [menuOpen, menuMounted]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -926,9 +971,14 @@ const ManageTreeNode = ({
           </button>
           {menuMounted && (
             <div
-              className={`mod-row-menu ${
+              className={`mod-row-menu ${menuLayout.placement === "up" ? "up" : ""} ${
                 menuClosing ? "ui-popover-exit" : "ui-popover-enter"
               }`}
+              style={
+                menuLayout.maxHeight === null
+                  ? undefined
+                  : { maxHeight: menuLayout.maxHeight }
+              }
             >
               <button
                 onClick={() => {
