@@ -868,12 +868,25 @@
   right: 3px;
   z-index: 60;
   transform-origin: right top;
-  width: 210px;
+  // border-box so the max-height set for short lists bounds the whole popup;
+  // 222px keeps the box the same size as the previous 210px content box.
+  box-sizing: border-box;
+  width: 222px;
   padding: 5px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md, 8px);
   background: var(--color-surface-overlay);
   box-shadow: var(--shadow-elevated);
+  overflow-y: auto;
+  // Last rows of the list: flip the menu above its trigger instead of
+  // letting the scroll container clip it.
+  &.up {
+    --ui-popover-shift: 5px;
+    --ui-popover-exit-shift: 4px;
+    top: auto;
+    bottom: 28px;
+    transform-origin: right bottom;
+  }
   button {
     display: flex;
     align-items: center;
